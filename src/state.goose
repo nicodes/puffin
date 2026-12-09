@@ -8,8 +8,12 @@ namespace puffin;
 var detail_cfg:        Config    = Config {};
 var detail_slots:      Slot[>..] = [];
 var detail_free_slots: i64[>..<] = [];
-// Read buffers, one per slot. A growable array never moves, so slices of it stay valid however many connections open.
-var detail_rarena: u8[>..] = [];
+// Read blocks, handed out while a connection has bytes to read or a request to serve and taken back once it is idle again, so
+// an idle keep-alive connection holds none. A growable array never moves, so slices of it stay valid however many open.
+var detail_rarena: u8[>..]   = [];
+var detail_rfree:  i64[>..<] = [];
+var detail_rcount: i64       = 0;
+var detail_rused:  i64       = 0;
 // Write blocks and body blocks, handed out while a response is written or a request body is held.
 var detail_warena: u8[>..]   = [];
 var detail_barena: u8[>..]   = [];
@@ -65,6 +69,9 @@ fn detail_state_reset(cfg: Config) {
         detail_free_slots.push(i);
     }
     if detail_rsize != cfg.read_buffer { detail_rregion = detail_rarena.len; detail_rsize = cfg.read_buffer; }
+    detail_rfree.clear();
+    detail_rcount = 0;
+    detail_rused = 0;
     if detail_wsize != cfg.write_buffer { detail_wregion = detail_warena.len; detail_wsize = cfg.write_buffer; }
     if detail_bsize != cfg.body_capacity { detail_bregion = detail_barena.len; detail_bsize = cfg.body_capacity; }
     detail_wfree.clear();
@@ -94,7 +101,7 @@ fn detail_rand() -> u64 {
 
 // ---- slots ----
 
-// Takes a slot for a new connection and gives it a read buffer.
+// Takes a slot for a new connection. It holds no read block until bytes arrive.
 fn detail_slot_take(stream: aukio::TcpStream) -> i64 {
     var si = -1;
     if detail_free_slots.len > 0 {
@@ -103,10 +110,8 @@ fn detail_slot_take(stream: aukio::TcpStream) -> i64 {
         si = detail_slots.len;
         detail_slots.push(Slot {});
     }
-    while detail_rarena.len < detail_rregion + (si + 1) * detail_rsize { detail_rarena.push(0); }
     detail_slots[si] = Slot {};
     let s .= detail_slots[si];
-    s.rbase = detail_rregion + si * detail_rsize;
     s.stream = stream;
     s.used = true;
     s.opened_ns = aukio::now();
@@ -119,10 +124,43 @@ fn detail_slot_take(stream: aukio::TcpStream) -> i64 {
     return si;
 }
 
-// The slot's read buffer.
+// A read block, for a connection that is about to read.
+fn detail_rblock_take() -> i64 {
+    var b = -1;
+    if detail_rfree.len > 0 {
+        b = detail_rfree.pop();
+    } else {
+        b = detail_rcount;
+        detail_rcount += 1;
+        while detail_rarena.len < detail_rregion + detail_rcount * detail_rsize { detail_rarena.push(0); }
+    }
+    detail_rused += 1;
+    return b;
+}
+
+fn detail_rblock_give(b: i64) {
+    detail_rfree.push(b);
+    detail_rused -= 1;
+}
+
+// The slot's read buffer; the slot must hold a block.
 fn detail_rbuf(si: i64) -> u8[:] {
-    let a = detail_slots[si].rbase;
+    let a = detail_rregion + detail_slots[si].rblock * detail_rsize;
     return detail_rarena[a..a + detail_cfg.read_buffer];
+}
+
+// Takes the read block of a slot that has none.
+fn detail_rblock_ensure(si: i64) {
+    if detail_slots[si].rblock < 0 { detail_slots[si].rblock = detail_rblock_take(); }
+}
+
+// Gives the slot's read block back when no bytes are waiting in it.
+fn detail_rblock_trim(si: i64) {
+    let s .= detail_slots[si];
+    if s.rblock >= 0 && s.rlen == 0 {
+        detail_rblock_give(s.rblock);
+        s.rblock = -1;
+    }
 }
 
 // ---- write and body blocks ----
@@ -189,6 +227,7 @@ fn detail_slot_release(si: i64) {
     detail_slot_clear_request(si);
     let s .= detail_slots[si];
     if !s.used { return; }
+    if s.rblock >= 0 { detail_rblock_give(s.rblock); s.rblock = -1; }
     if s.stream.source != 0 { aukio::close(s.stream); }
     s.used = false;
     s.has_task = false;

@@ -54,7 +54,7 @@ content-length: 25
 Import Puffin and Aukio by tag, and generate Aukio's platform file for your program.
 
 ```goose
-import aukio from "github.com/nicodes/aukio@v0.2.2";
+import aukio from "github.com/nicodes/aukio@v0.3.0";
 import puffin from "github.com/nicodes/puffin@v0.1.0";
 import platform.aukio;
 import tasks;

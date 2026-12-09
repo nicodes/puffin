@@ -2,7 +2,7 @@
 // route with a query, a 16-item JSON page, a two-parameter path, a three-field query, a body upload that reports its length,
 // and 64 literal routes with a parameter. Build it in release mode and give it the port:
 //     goose build bench/server/main.goose -o puffin-bench && ./puffin-bench 18701
-import aukio from "github.com/nicodes/aukio@v0.2.2";
+import aukio from "github.com/nicodes/aukio@v0.3.0";
 import puffin from "../..";
 import platform.aukio;
 import os;
