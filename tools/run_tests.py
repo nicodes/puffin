@@ -27,7 +27,7 @@ SECURITY = [("tests/security/main.goose", "security.out")]
 CHECKED = [path for path, _ in UNIT + SIM + SECURITY] + [
     "tests/integration/main.goose",
     "examples/hello/main.goose", "examples/json_api/main.goose", "examples/auth/main.goose",
-    "examples/timeouts/main.goose", "examples/shutdown/main.goose", "examples/leaderboard/main.goose",
+    "examples/timeouts/main.goose", "examples/shutdown/main.goose", "examples/leaderboard/main.goose", "bench/server/main.goose",
 ]
 
 
