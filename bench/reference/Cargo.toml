@@ -1,0 +1,25 @@
+# The measurement tools for the HTTP comparison: an axum server to compare with examples/hello, and a closed-loop HTTP/1.1
+# load generator that drives both. Development only: nothing in this directory is part of the Puffin package.
+[package]
+name = "puffin-bench-reference"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+axum = { version = "0.8", features = ["json", "query"] }
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["net", "io-std", "io-util", "rt", "rt-multi-thread", "time", "sync", "macros"] }
+
+[[bin]]
+name = "axum-hello"
+path = "src/bin/axum_hello.rs"
+
+[[bin]]
+name = "loadgen"
+path = "src/bin/loadgen.rs"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

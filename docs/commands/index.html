@@ -90,6 +90,7 @@
       <tr><td><code>mise run test:sim</code></td><td>Whole connections through the real server on the simulation backend: routing and extraction, bodies, keep-alive, pipelining, <code>Expect</code>, timeouts at exact virtual times, graceful shutdown, the connection limit and seeded faults, compared with recorded output.</td></tr>
       <tr><td><code>mise run test:integration</code></td><td>Serves the leaderboard example on a real loopback port and drives it with a plain socket client: health, readiness, errors, a smuggling attempt, a replay and a board, and pipelined requests.</td></tr>
       <tr><td><code>mise run test:security</code></td><td>Smuggling and desynchronisation attempts, protocol abuse and 600 seeded mutations of valid requests, with a leak check.</td></tr>
+      <tr><td><code>mise run bench</code></td><td>Builds <code>examples/hello</code> natively and an axum server with the same routes, drives both with a closed-loop HTTP/1.1 load generator and prints requests per second, latency percentiles, CPU per request and idle-connection memory as JSON. Linux only; needs a C compiler and Cargo; never run it on a shared runner.</td></tr>
     </tbody>
   </table></div>
   <p>The test programs compare their output with <code>tests/expected/*.out</code>. After an intended change, <code>PUFFIN_UPDATE=1 python tools/run_tests.py sim</code> rewrites the file from the current output; review the diff before committing it.</p>

@@ -44,6 +44,7 @@
 <a href="#hostile">Hostile input</a></div></details>
       <details open><summary>Example: a leaderboard API</summary><div class="on-page-subsections" role="group" aria-label="Example: a leaderboard API topics"><a href="#example">Submit a replay, read a board</a></div></details>
       <details open><summary>Deploying</summary><div class="on-page-subsections" role="group" aria-label="Deploying topics"><a href="#deploying">Behind a proxy</a>
+<a href="#performance">Performance</a>
 <a href="#examples-list">The examples</a></div></details>
     </nav>
   </aside>
@@ -466,6 +467,18 @@ x-request-id: 2f564c3d95fc3198
   <h2 id="deploying">Deploying</h2>
   <h3 id="proxy">Behind a proxy</h3>
   <p>Puffin speaks HTTP/1.1 only, with no TLS and no HTTP/2. Put it behind a reverse proxy or load balancer that terminates TLS, and set the proxy's upstream keep-alive below Puffin's <code>idle_timeout_ms</code> so the proxy never reuses a connection Puffin is closing. Puffin does not read <code>X-Forwarded-*</code> headers; read them in a layer if you need the client address.</p>
+  <h3 id="performance">Performance</h3>
+  <p>These are measurements, not guarantees. <code>python tools/bench.py</code> (needs a C compiler, Cargo and Linux) builds <code>examples/hello</code> natively and an axum 0.8 server with the same two routes, and drives each with a closed-loop HTTP/1.1 load generator that is independent of both: 32 keep-alive connections over loopback, the server on one pinned core and one thread and the load generator on two others, the median of five 5-second runs. Run on Linux 6.18 (WSL2) with 16 logical CPUs on December 8, 2026, with Puffin compiled by Zig's clang:</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Route</th><th>Server</th><th>Requests per second</th><th>p50</th><th>p99</th><th>p99.9</th><th>CPU per request</th></tr></thead>
+    <tbody>
+      <tr><td>plaintext, <code>/healthz</code></td><td>Puffin</td><td>178,686</td><td>174 us</td><td>300 us</td><td>439 us</td><td>5.6 us</td></tr>
+      <tr><td></td><td>axum, current-thread</td><td>152,559</td><td>206 us</td><td>340 us</td><td>487 us</td><td>6.6 us</td></tr>
+      <tr><td>JSON, <code>/?who=bench</code></td><td>Puffin</td><td>174,576</td><td>179 us</td><td>305 us</td><td>452 us</td><td>5.7 us</td></tr>
+      <tr><td></td><td>axum, current-thread</td><td>142,078</td><td>222 us</td><td>365 us</td><td>513 us</td><td>7.0 us</td></tr>
+    </tbody>
+  </table></div>
+  <p>An idle keep-alive connection costs Puffin about 11.6 KB at a thousand connections and 12.0 KB at ten thousand, above an empty server's 3.7 MiB, almost all of it the 8 KiB read buffer each connection owns (<code>Config.read_buffer</code>) with a little for its slot; axum on the same machine costs 3.2 KB and 4.1 KB. Lower <code>read_buffer</code> to trade head size for memory.</p>
   <h3 id="examples-list">The examples</h3>
   <p>Each example is two files in <code>examples/NAME/</code> and a download here: <a href="../assets/hello-tasks.goose" download>hello</a>, <a href="../assets/json_api-tasks.goose" download>json_api</a>, <a href="../assets/auth-tasks.goose" download>auth</a>, <a href="../assets/timeouts-tasks.goose" download>timeouts</a>, <a href="../assets/shutdown-tasks.goose" download>shutdown</a> and <a href="../assets/leaderboard-tasks.goose" download>leaderboard</a> (the task files; each has a matching <code>-main.goose</code>).</p>
 </section>
