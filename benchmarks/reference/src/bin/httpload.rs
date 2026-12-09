@@ -1,6 +1,6 @@
 // A closed-loop or open-loop HTTP/1.1 load generator for the Puffin and axum comparison, independent of both servers.
 //
-//   httpload PORT CONNS SECS [--path P] [--method M] [--body BYTES] [--newconn] [--rate R] [--threads T]
+//   httpload PORT CONNS SECS [--path P] [--method M] [--body BYTES] [--newconn] [--rate R] [--threads T] [--pipeline D] [--headers N]
 //
 // Closed loop by default: every connection sends the next request as soon as the last response is complete. With
 // --rate R the load is open loop: R requests per second in all, on a fixed schedule over the connections, and each
@@ -17,9 +17,46 @@ struct Plan {
     head: Vec<u8>,
     body: Vec<u8>,
     newconn: bool,
+    // Requests sent back to back before their responses are read (HTTP pipelining depth, 1 for none).
+    pipeline: usize,
 }
 
 async fn exchange(stream: &mut TcpStream, plan: &Plan, buffer: &mut [u8]) -> Result<bool, ()> {
+    if plan.pipeline > 1 {
+        // `pipeline` requests in one write, then every response read in order.
+        let mut out = Vec::with_capacity(plan.head.len() * plan.pipeline);
+        for _ in 0..plan.pipeline {
+            out.extend_from_slice(&plan.head);
+        }
+        stream.write_all(&out).await.map_err(|_| ())?;
+        let mut got = 0;
+        let mut start = 0;
+        let mut done = 0;
+        let mut ok = true;
+        while done < plan.pipeline {
+            if let Some(end) = buffer[start..got].windows(4).position(|w| w == b"\r\n\r\n") {
+                let head = String::from_utf8_lossy(&buffer[start..start + end]).to_lowercase();
+                ok &= head.starts_with("http/1.1 2");
+                let length: usize = head.lines().find_map(|line| line.strip_prefix("content-length:")).and_then(|v| v.trim().parse().ok()).unwrap_or(0);
+                if got >= start + end + 4 + length {
+                    start += end + 4 + length;
+                    done += 1;
+                    continue;
+                }
+            }
+            if start > 0 {
+                buffer.copy_within(start..got, 0);
+                got -= start;
+                start = 0;
+            }
+            let n = stream.read(&mut buffer[got..]).await.map_err(|_| ())?;
+            if n == 0 {
+                return Err(());
+            }
+            got += n;
+        }
+        return Ok(ok);
+    }
     stream.write_all(&plan.head).await.map_err(|_| ())?;
     if !plan.body.is_empty() {
         stream.write_all(&plan.body).await.map_err(|_| ())?;
@@ -56,7 +93,7 @@ async fn connect(port: u16) -> TcpStream {
 async fn worker(plan: std::sync::Arc<Plan>, until: Instant, warm: Instant, interval: Option<Duration>, offset: Duration) -> (Vec<u32>, u64) {
     let mut latencies = Vec::new();
     let mut errors = 0u64;
-    let mut buffer = vec![0u8; 65536];
+    let mut buffer = vec![0u8; 1 << 20];
     let mut stream = if plan.newconn { None } else { Some(connect(plan.port).await) };
     let start = Instant::now() + offset;
     let mut n: u32 = 0;
@@ -116,7 +153,7 @@ fn open_loop(plan: std::sync::Arc<Plan>, conns: usize, secs: f64, rate: f64) -> 
             stream.set_nodelay(true).unwrap();
             let mut latencies = Vec::new();
             let mut errors = 0u64;
-            let mut buffer = vec![0u8; 65536];
+            let mut buffer = vec![0u8; 1 << 20];
             let mut n: u32 = 0;
             let first = began + interval * c as u32 / conns as u32;
             loop {
@@ -195,6 +232,8 @@ fn main() {
     let mut newconn = false;
     let mut rate = 0f64;
     let mut threads = 3usize;
+    let mut pipeline = 1usize;
+    let mut headers = 0usize;
     let mut i = 4;
     while i < args.len() {
         match args[i].as_str() {
@@ -203,6 +242,8 @@ fn main() {
             "--body" => { body = args[i + 1].parse().unwrap(); i += 1; }
             "--rate" => { rate = args[i + 1].parse().unwrap(); i += 1; }
             "--threads" => { threads = args[i + 1].parse().unwrap(); i += 1; }
+            "--pipeline" => { pipeline = args[i + 1].parse().unwrap(); i += 1; }
+            "--headers" => { headers = args[i + 1].parse().unwrap(); i += 1; }
             "--newconn" => newconn = true,
             other => panic!("unknown option {other}"),
         }
@@ -212,11 +253,15 @@ fn main() {
     if newconn {
         head.push_str("Connection: close\r\n");
     }
+    // Header-heavy requests: browser-like extra headers of about 40 bytes each, on top of Host.
+    for k in 0..headers {
+        head.push_str(&format!("X-Bench-Header-{k:02}: value-of-the-bench-header-{k:02}-0123456789\r\n"));
+    }
     if body > 0 {
         head.push_str(&format!("Content-Type: application/octet-stream\r\nContent-Length: {body}\r\n"));
     }
     head.push_str("\r\n");
-    let plan = std::sync::Arc::new(Plan { port, head: head.into_bytes(), body: vec![b'x'; body], newconn });
+    let plan = std::sync::Arc::new(Plan { port, head: head.into_bytes(), body: vec![b'x'; body], newconn, pipeline });
     if rate > 0.0 && !newconn {
         let (mut all, errors) = open_loop(plan, conns, secs, rate);
         all.sort_unstable();

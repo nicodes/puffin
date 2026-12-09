@@ -1,8 +1,8 @@
 """Measure Puffin's hello server against an axum server with the same route (a measurement, not a test).
 
-    python tools/bench.py [--connections 32] [--secs 5] [--runs 5] [--idle 1000,10000] [--json FILE]
+    python benchmarks/run.py hello [--connections 32] [--secs 5] [--runs 5] [--idle 1000,10000] [--json FILE]
 
-Builds examples/hello natively and bench/reference (an axum server and a closed-loop HTTP/1.1 load generator that is independent
+Builds examples/hello natively and benchmarks/reference (an axum server and a closed-loop HTTP/1.1 load generator that is independent
 of both), then for each server reports, for a plaintext route (`/healthz`) and a JSON route (`/?who=bench`, a query extractor and a JSON response), requests per second and latency percentiles with the median of several runs (and the
 range), the server's CPU time per request, and its resident memory with many idle connections beside an empty server. Linux
 only; needs a C compiler, Cargo and `taskset` (the server and the load generator are pinned to separate cores when the machine
@@ -20,15 +20,17 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent.parent / "tools"))
 from common import ARTIFACTS, EXE, ROOT, goose_binary, goose_env, run
 
-REFERENCE = ROOT / "bench" / "reference"
-TARGET = ARTIFACTS / "bench-target"
+REFERENCE = ROOT / "benchmarks" / "reference"
+OUT = __import__("pathlib").Path(os.environ.get("PUFFIN_BENCH_OUT", str(ARTIFACTS)))
+TARGET = OUT / "bench-target"
 
 
 def build():
-    ARTIFACTS.mkdir(exist_ok=True)
-    puffin = ARTIFACTS / f"puffin-hello{EXE}"
+    OUT.mkdir(parents=True, exist_ok=True)
+    puffin = OUT / f"puffin-hello{EXE}"
     run([goose_binary(), "build", "examples/hello/main.goose", "-o", puffin])
     env = dict(goose_env(), CARGO_TARGET_DIR=str(TARGET))
     run(["cargo", "build", "--release", "--manifest-path", REFERENCE / "Cargo.toml"], env=env)

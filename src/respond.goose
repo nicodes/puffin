@@ -1,3 +1,4 @@
+import aukio;
 import src.types;
 import src.http;
 import src.state;
@@ -88,7 +89,7 @@ fn add_header(w: Writer&, name: const u8[:], value: const u8[:]) {
 fn write(w: Writer&, bytes: const u8[:]) -> bool {
     if w.room + w.len + bytes.len > w.buf.len { w.failed = true; return false; }
     let at = w.room + w.len;
-    for i in bytes.len { w.buf[at + i] = bytes[i]; }
+    aukio::copy_bytes(w.buf[at..at + bytes.len], bytes);
     w.len += bytes.len;
     return true;
 }

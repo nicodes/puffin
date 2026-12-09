@@ -1,8 +1,8 @@
 """Puffin against axum on a wider set of workloads (a measurement, not a test).
 
-    python tools/bench_http.py [--runs 5] [--secs 3] [--only plaintext,json] [--baseline PATH-TO-PUFFIN-BENCH] [--idle 1000,10000]
+    python benchmarks/run.py http [--runs 5] [--secs 3] [--only plaintext,json] [--baseline PATH-TO-PUFFIN-BENCH] [--idle 1000,10000]
 
-Builds bench/server (Puffin) and bench/reference (an axum server with the same routes, an independent load generator), then,
+Builds benchmarks/server (Puffin) and benchmarks/reference (an axum server with the same routes, an independent load generator), then,
 for every workload, runs each server in turn inside each round (interleaved) and prints the median of the runs with the
 spread: requests per second with 32 closed-loop keep-alive connections, p50 and p99 latency, and the server's CPU time
 per request. Workloads: plaintext, JSON, a 16-item JSON page, path and query extraction, routing among 64 routes (first and
@@ -22,10 +22,12 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent.parent / "tools"))
 from common import ARTIFACTS, EXE, ROOT, goose_binary, goose_env, run
 
-REFERENCE = ROOT / "bench" / "reference"
-TARGET = ARTIFACTS / "bench-target"
+REFERENCE = ROOT / "benchmarks" / "reference"
+OUT = __import__("pathlib").Path(os.environ.get("PUFFIN_BENCH_OUT", str(ARTIFACTS)))
+TARGET = OUT / "bench-target"
 
 WORKLOADS = [
     ("plaintext", ["--path", "/healthz"]),
@@ -39,6 +41,15 @@ WORKLOADS = [
     ("body_1k", ["--method", "POST", "--path", "/upload", "--body", "1024"]),
     ("body_16k", ["--method", "POST", "--path", "/upload", "--body", "16384"]),
     ("body_256k", ["--method", "POST", "--path", "/upload", "--body", "262144"]),
+    ("many_first", ["--path", "/many/s0/42"]),
+    ("many_last", ["--path", "/many/s499/42"]),
+    ("blob_4k", ["--path", "/blob/4"]),
+    ("blob_16k", ["--path", "/blob/16"]),
+    ("blob_256k", ["--path", "/blob/256"]),
+    ("headers_16", ["--path", "/healthz", "--headers", "16"]),
+    ("headers_32", ["--path", "/healthz", "--headers", "32"]),
+    ("pipeline_4", ["--path", "/healthz", "--pipeline", "4"]),
+    ("pipeline_16", ["--path", "/healthz", "--pipeline", "16"]),
     ("rate_10k", ["--path", "/hello?who=bench", "--rate", "10000"]),
     ("rate_20k", ["--path", "/hello?who=bench", "--rate", "20000"]),
     ("rate_30k", ["--path", "/hello?who=bench", "--rate", "30000"]),
@@ -46,9 +57,9 @@ WORKLOADS = [
 
 
 def build():
-    ARTIFACTS.mkdir(exist_ok=True)
-    puffin = ARTIFACTS / f"puffin-bench{EXE}"
-    run([goose_binary(), "build", "bench/server/main.goose", "-o", puffin])
+    OUT.mkdir(parents=True, exist_ok=True)
+    puffin = OUT / f"puffin-bench{EXE}"
+    run([goose_binary(), "build", "benchmarks/server/main.goose", "-o", puffin])
     env = dict(goose_env(), CARGO_TARGET_DIR=str(TARGET))
     run(["cargo", "build", "--release", "--manifest-path", REFERENCE / "Cargo.toml"], env=env)
     return puffin, TARGET / "release" / "axum-bench", TARGET / "release" / "httpload"
@@ -107,7 +118,7 @@ def main():
     parser.add_argument("--secs", type=float, default=3)
     parser.add_argument("--conns", type=int, default=32)
     parser.add_argument("--only", default="")
-    parser.add_argument("--baseline")
+    parser.add_argument("--baseline", default=os.environ.get("PUFFIN_BENCH_BASELINE"))
     parser.add_argument("--idle", default="1000,10000")
     parser.add_argument("--json")
     options = parser.parse_args()
@@ -134,8 +145,10 @@ def main():
                     before = server.cpu_seconds()
                     result = load(gen, load_cores, port, options.conns, options.secs, extra)
                     cpu = server.cpu_seconds() - before
-                    served = result["requests_per_second"] * options.secs
-                    rows[name]["rps"].append(result["requests_per_second"])
+                    # A pipelined exchange sends `depth` requests and counts once: report requests, not exchanges.
+                    depth = int(extra[extra.index("--pipeline") + 1]) if "--pipeline" in extra else 1
+                    served = result["requests_per_second"] * depth * options.secs
+                    rows[name]["rps"].append(result["requests_per_second"] * depth)
                     rows[name]["p50"].append(result["p50_us"])
                     rows[name]["p99"].append(result["p99_us"])
                     rows[name]["cpu"].append(cpu * 1e6 / max(served, 1))

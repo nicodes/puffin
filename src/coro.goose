@@ -43,13 +43,12 @@ coro fn puffin_read_head(si: i64) -> i64 yield aukio::Waits resume aukio::Event 
                 if e != puffin::ParseErr.None { s.status = puffin::detail_parse_status(e); return HEAD_BAD; }
                 s.req.buf = rb;
                 s.req.body = "";
-                s.req.start_ns = aukio::now();
+                s.req.start_ns = aukio::now_coarse();
                 s.consumed = hl;
                 return HEAD_OK;
             }
         }
         if s.rlen >= puffin::detail_cfg.read_buffer { s.status = 431; return HEAD_BAD; }
-        let now = aukio::now();
         var ms = puffin::detail_cfg.header_timeout_ms;
         if s.rlen == 0 {
             if puffin::detail_draining { return HEAD_CANCELLED; }
@@ -62,7 +61,7 @@ coro fn puffin_read_head(si: i64) -> i64 yield aukio::Waits resume aukio::Event 
             if w != aukio::Err.Ok { return HEAD_CANCELLED; }
             puffin::detail_rblock_ensure(si);
         } else {
-            ms = puffin_ms_until(s.head_started_ns + puffin::detail_cfg.header_timeout_ms * 1000000, now);
+            ms = puffin_ms_until(s.head_started_ns + puffin::detail_cfg.header_timeout_ms * 1000000, aukio::now_coarse());
             s.idle = false;
         }
         let t = aukio_timeout(ms, aukio_read { s.stream, puffin::detail_rbuf(si)[s.rlen..] });
@@ -71,7 +70,7 @@ coro fn puffin_read_head(si: i64) -> i64 yield aukio::Waits resume aukio::Event 
         let io = result(t.child);
         if io.err == aukio::Err.Cancelled { return HEAD_CANCELLED; }
         if io.err != aukio::Err.Ok || io.n == 0 { return HEAD_CLOSED; }
-        if s.rlen == 0 { s.head_started_ns = aukio::now(); }
+        if s.rlen == 0 { s.head_started_ns = aukio::now_coarse(); }
         s.rlen += io.n;
     }
 }
@@ -118,7 +117,7 @@ coro fn puffin_read_body(si: i64) -> i64 yield aukio::Waits resume aukio::Event 
         // everything already read behind the head is raw chunk data
         // The read buffer is fetched once: looking it up inside the loop costs a slot lookup and a slice per byte.
         let rb = puffin::detail_rbuf(si);
-        for i in have { blk[i] = rb[head + i]; }
+        aukio::copy_bytes(blk[..have], rb[head..head + have]);
         s.body_raw = have;
         s.body_dpos = 0;
         s.body_len = 0;
@@ -131,7 +130,7 @@ coro fn puffin_read_body(si: i64) -> i64 yield aukio::Waits resume aukio::Event 
             // more raw bytes are needed: make room by moving the unread raw bytes to the decoded end
             if s.body_raw >= cfg.body_capacity {
                 let unread = s.body_raw - s.body_dpos;
-                for i in unread { blk[s.body_len + i] = blk[s.body_dpos + i]; }
+                aukio::copy_bytes(blk[s.body_len..s.body_len + unread], blk[s.body_dpos..s.body_dpos + unread]);
                 s.body_raw = s.body_len + unread;
                 s.body_dpos = s.body_len;
                 if s.body_raw >= cfg.body_capacity { s.status = 413; return BODY_BAD; }
@@ -151,7 +150,7 @@ coro fn puffin_read_body(si: i64) -> i64 yield aukio::Waits resume aukio::Event 
     var got = have;
     if got > cl { got = cl; }
     let rb = puffin::detail_rbuf(si);
-    for i in got { blk[i] = rb[head + i]; }
+    aukio::copy_bytes(blk[..got], rb[head..head + got]);
     s.consumed = head + got;
     while got < cl {
         let t = aukio_timeout(puffin_ms_until(deadline, aukio::now()), aukio_read { s.stream, blk[got..cl] });

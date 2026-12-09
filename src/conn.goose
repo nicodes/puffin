@@ -63,16 +63,26 @@ coro fn puffin_conn<TT, LL>(tasks: TT&, layers: LL&, si: i64) yield aukio::Waits
         if step == puffin::STEP_BODY {
             step = puffin::detail_spawn_step(tasks, layers, si);
             if step == puffin::STEP_BODY {
-                let ms = puffin::detail_request_timeout(si);
-                let t = aukio_timeout(ms, aukio_join_token { s.h_token });
-                if !t.finished {
-                    puffin::detail_timeout_step(tasks, layers, si);
-                } else if result(t.child) != aukio::Err.Ok {
-                    // the handler was killed, or this task was stopped meanwhile
+                // Most handlers finish in their first resume. Yield once, behind the handler in the run queue, and look: a
+                // finished handler needs no join and no timeout timer.
+                let y = aukio_yield_now();
+                if y == aukio::Err.Ok && aukio::token_done(s.h_token) {
+                    puffin::detail_finish_step(tasks, layers, si);
+                } else if y != aukio::Err.Ok {
                     puffin::detail_stop_route(tasks, si, 0);
                     puffin::detail_text_response(layers, si, 500, "the handler was stopped", true);
                 } else {
-                    puffin::detail_finish_step(tasks, layers, si);
+                    let ms = puffin::detail_request_timeout(si);
+                    let t = aukio_timeout(ms, aukio_join_token { s.h_token });
+                    if !t.finished {
+                        puffin::detail_timeout_step(tasks, layers, si);
+                    } else if result(t.child) != aukio::Err.Ok {
+                        // the handler was killed, or this task was stopped meanwhile
+                        puffin::detail_stop_route(tasks, si, 0);
+                        puffin::detail_text_response(layers, si, 500, "the handler was stopped", true);
+                    } else {
+                        puffin::detail_finish_step(tasks, layers, si);
+                    }
                 }
             }
         }
