@@ -5,6 +5,7 @@
 // Closed loop by default: every connection sends the next request as soon as the last response is complete. With
 // --rate R the load is open loop: R requests per second in all, on a fixed schedule over the connections, and each
 // latency is measured from the request's intended send time, so a server that falls behind is charged for the delay.
+// (the open-loop mode runs one operating-system thread per connection, so a timer tick is never charged to the server)
 // --newconn opens a connection per request (and asks the server to close it). --body BYTES sends that many bytes with
 // the request. Prints one JSON line: requests per second, latency percentiles in microseconds and errors.
 use std::time::{Duration, Instant};
@@ -64,14 +65,9 @@ async fn worker(plan: std::sync::Arc<Plan>, until: Instant, warm: Instant, inter
             Some(i) => {
                 let t = start + i * n;
                 n += 1;
-                // Tokio's timer ticks at a millisecond, which would be charged to the server: sleep until just before the
-                // intended time, then yield until it arrives.
                 let now = Instant::now();
-                if t > now + Duration::from_millis(2) {
-                    tokio::time::sleep(t - now - Duration::from_millis(2)).await;
-                }
-                while Instant::now() < t {
-                    tokio::task::yield_now().await;
+                if t > now {
+                    tokio::time::sleep(t - now).await;
                 }
                 t
             }
@@ -101,6 +97,77 @@ async fn worker(plan: std::sync::Arc<Plan>, until: Instant, warm: Instant, inter
         }
     }
     (latencies, errors)
+}
+
+// Open loop on one operating-system thread per connection with blocking sockets: a connection sleeps until its next intended
+// send time (the kernel's timer is far finer than Tokio's millisecond tick), sends, and reads the whole response.
+fn open_loop(plan: std::sync::Arc<Plan>, conns: usize, secs: f64, rate: f64) -> (Vec<u32>, u64) {
+    use std::io::{Read, Write};
+    let interval = Duration::from_secs_f64(conns as f64 / rate);
+    let warm_for = Duration::from_millis(500);
+    let began = Instant::now() + Duration::from_millis(200);
+    let until = began + warm_for + Duration::from_secs_f64(secs);
+    let warm = began + warm_for;
+    let mut threads = Vec::new();
+    for c in 0..conns {
+        let plan = plan.clone();
+        threads.push(std::thread::spawn(move || {
+            let mut stream = std::net::TcpStream::connect(("127.0.0.1", plan.port)).unwrap();
+            stream.set_nodelay(true).unwrap();
+            let mut latencies = Vec::new();
+            let mut errors = 0u64;
+            let mut buffer = vec![0u8; 65536];
+            let mut n: u32 = 0;
+            let first = began + interval * c as u32 / conns as u32;
+            loop {
+                let intended = first + interval * n;
+                n += 1;
+                if intended >= until {
+                    break;
+                }
+                let now = Instant::now();
+                if intended > now {
+                    std::thread::sleep(intended - now);
+                }
+                stream.write_all(&plan.head).unwrap();
+                if !plan.body.is_empty() {
+                    stream.write_all(&plan.body).unwrap();
+                }
+                let mut got = 0;
+                let mut ok = false;
+                loop {
+                    let k = stream.read(&mut buffer[got..]).unwrap_or(0);
+                    if k == 0 {
+                        errors += 1;
+                        break;
+                    }
+                    got += k;
+                    if let Some(end) = buffer[..got].windows(4).position(|w| w == b"\r\n\r\n") {
+                        let head = String::from_utf8_lossy(&buffer[..end]).to_lowercase();
+                        let length: usize = head.lines().find_map(|l| l.strip_prefix("content-length:")).and_then(|v| v.trim().parse().ok()).unwrap_or(0);
+                        if got >= end + 4 + length {
+                            ok = head.starts_with("http/1.1 2");
+                            break;
+                        }
+                    }
+                }
+                if ok && intended >= warm {
+                    latencies.push(intended.elapsed().as_micros() as u32);
+                } else if !ok {
+                    errors += 1;
+                }
+            }
+            (latencies, errors)
+        }));
+    }
+    let mut all = Vec::new();
+    let mut errors = 0;
+    for t in threads {
+        let (l, e) = t.join().unwrap();
+        all.extend(l);
+        errors += e;
+    }
+    (all, errors)
 }
 
 fn main() {
@@ -150,6 +217,13 @@ fn main() {
     }
     head.push_str("\r\n");
     let plan = std::sync::Arc::new(Plan { port, head: head.into_bytes(), body: vec![b'x'; body], newconn });
+    if rate > 0.0 && !newconn {
+        let (mut all, errors) = open_loop(plan, conns, secs, rate);
+        all.sort_unstable();
+        let at = |p: f64| if all.is_empty() { 0 } else { all[((all.len() as f64 - 1.0) * p) as usize] };
+        println!("{{\"requests_per_second\": {:.0}, \"p50_us\": {}, \"p99_us\": {}, \"p999_us\": {}, \"errors\": {}}}", all.len() as f64 / secs, at(0.5), at(0.99), at(0.999), errors);
+        return;
+    }
     let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(threads).enable_all().build().unwrap();
     rt.block_on(async {
         let warm_for = Duration::from_millis(500);
