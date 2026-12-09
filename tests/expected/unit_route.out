@@ -1,0 +1,18 @@
+0
+/ -> 0 allow 0
+/users/me -> 1 allow 0
+/users/7 -> 2 allow 0 7
+/users/7 -> 3 allow 0 7
+/users/7 -> -2 allow 7
+/users/7/posts/9 -> 4 allow 0 7 9
+/files/a/b/c -> 5 allow 0 a/b/c
+/files/ -> -1 allow 0
+/users/7 -> 2 allow 0 7
+/a/ -> 6 allow 0
+/a -> -1 allow 0
+/nothing -> -1 allow 0
+puffin: route 1 (GET /x/{name}): a route for this method and path shape already exists
+puffin: route 2 (GET /y/:id): write a parameter as {name}, not :name or *
+puffin: route 3 (GET /z/{*r}/q): a {*name} segment must be the last
+puffin: route 4 (GET nope): a pattern starts with a slash
+4

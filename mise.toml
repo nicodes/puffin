@@ -1,0 +1,71 @@
+min_version = "2026.11.7"
+
+[tools]
+cmake = "4.1.2"
+ninja = "1.13.1"
+python = "3.13.11"
+
+[settings]
+lockfile = true
+lockfile_platforms = ["linux-x64", "linux-arm64", "macos-arm64", "macos-x64", "windows-x64"]
+task.run_auto_install = false
+
+[env]
+GOOSE_HOME = "{{config_root}}/.artifacts/goose"
+PYTHONUTF8 = "1"
+PYTHONDONTWRITEBYTECODE = "1"
+_.path = ["{{config_root}}/.artifacts/goose-build"]
+
+[tasks.help]
+description = "List the implemented tasks"
+run = "mise tasks ls"
+
+[tasks.setup]
+description = "Install the toolchain, build the pinned Goose compiler and write the git-ignored platform files"
+run = [
+    "mise install --locked",
+    "python tools/setup_goose.py",
+    "python tools/gen_platforms.py {{os()}}",
+]
+
+[tasks.build]
+description = "Build every example as a native executable, in release and debug, and smoke-test the hello server over a real socket (needs a C compiler)"
+run = "python tools/build.py"
+
+[tasks.test]
+description = "Run the lint, unit, simulation, integration and security checks"
+run = [
+    { task = "test:lint" },
+    { task = "test:unit" },
+    { task = "test:sim" },
+    { task = "test:integration" },
+    { task = "test:security" },
+]
+
+[tasks."test:lint"]
+description = "Check formatting, that every example and test program type-checks, layout anchors, the pure-Goose tree and the documentation digests"
+run = [
+    "goose format --check .",
+    "python tools/run_tests.py check",
+    "python tools/lint.py",
+]
+
+[tasks."test:unit"]
+description = "Run the head parser, router and JSON units"
+run = "python tools/run_tests.py unit"
+
+[tasks."test:sim"]
+description = "Drive whole connections through the real server on Aukio's simulation backend: routing, bodies, keep-alive, timeouts at exact virtual times, shutdown, limits and seeded faults"
+run = "python tools/run_tests.py sim"
+
+[tasks."test:integration"]
+description = "Serve the leaderboard example on a real loopback socket and drive it with a plain socket client (Linux and macOS)"
+run = "python tools/run_tests.py integration"
+
+[tasks."test:security"]
+description = "Request smuggling, protocol abuse and a seeded fuzz of mutated requests, with a leak check"
+run = "python tools/run_tests.py security"
+
+[tasks.bench]
+description = "Measure requests per second, latency and idle-connection memory against an axum reference server (needs a C compiler and Rust)"
+run = "python tools/bench.py"

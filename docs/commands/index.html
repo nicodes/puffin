@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="An HTTP/1.1 server framework for Goose: typed routes and extractors, JSON, timeouts and graceful shutdown, tested on a simulated network.">
+  <meta name="theme-color" content="#101419">
+  <meta property="og:title" content="Commands · Puffin">
+  <meta property="og:description" content="An HTTP/1.1 server framework for Goose: typed routes and extractors, JSON, timeouts and graceful shutdown, tested on a simulated network.">
+
+  <title>Commands · Puffin</title>
+  <link rel="canonical" href="https://nicodes.github.io/puffin/commands/">
+
+  <link rel="stylesheet" href="../assets/site.css">
+  <script src="../assets/site.js" defer></script>
+
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a class="brand" href="../" aria-label="Puffin home"><span class="brand-icon" aria-hidden="true">P</span>Puffin</a>
+      <nav class="navigation" aria-label="Main navigation"><a href="../start/">Quickstart</a><a href="../guide/">Guides</a><a href="../api/">API</a><a href="../commands/" aria-current="page">Commands</a><a href="https://github.com/nicodes/puffin">GitHub</a></nav>
+    </div>
+  </header>
+  <main id="main">
+<div class="docs-layout wrap">
+  <aside class="on-page">
+    <nav aria-label="On this page">
+      <a href="#tasks">Mise tasks</a>
+      <a href="#running">Running the examples</a>
+      <a href="#environment">Environment, files and ports</a>
+      <a href="#troubleshooting">Troubleshooting</a>
+    </nav>
+  </aside>
+  <article class="article">
+    <h1 class="visually-hidden">Commands</h1>
+<style>
+/* Aukio site-local styles. The shared theme files stay untouched. */
+.article table { width: 100%; border-collapse: collapse; margin: 1.1rem 0; font-size: .94rem; }
+.article th, .article td { text-align: left; vertical-align: top; padding: .6rem .75rem; border-bottom: 1px solid var(--line); }
+.article th { color: var(--text); background: var(--raised); font-weight: 650; }
+.article td { color: var(--muted); background: var(--panel); }
+.article td code, .article th code, .article li code, .article dd code, .article dt code {
+  color: var(--text); background: var(--raised); border-radius: .2em; padding: .1em .25em; font-size: .92em;
+}
+.article .table-scroll { overflow-x: auto; }
+.article ul, .article ol { color: var(--muted); max-width: 75ch; padding-left: 1.3rem; }
+.article li + li { margin-top: .35rem; }
+.article h3 { margin-top: 1.8rem; margin-bottom: .75rem; font-size: clamp(1.3rem, 2vw, 1.65rem); letter-spacing: -.025em; }
+.article section > h3:first-of-type { margin-top: 1.4rem; }
+.article dl { max-width: 75ch; }
+.article dt { margin-top: .85rem; color: var(--text); font-weight: 650; }
+.article dd { margin: .2rem 0 0; color: var(--muted); }
+.article .api-map { max-width: none; }
+.article .api-map dt { margin-top: 0; }
+.article .api-map dd a { color: inherit; }
+.api-entry { margin: 1rem 0; border: 1px solid var(--line); border-radius: .65rem; background: var(--panel); overflow: hidden; scroll-margin-top: 6rem; }
+.api-entry:target { border-color: var(--mint); }
+.api-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .7rem; padding: .55rem .9rem; background: var(--raised); font: 650 .95rem/1.4 var(--mono); }
+.api-head a:not(.api-source) { color: var(--text); text-decoration: none; }
+.api-kind { color: var(--lavender); font-weight: 500; }
+.api-source { margin-left: auto; font-weight: 400; font-size: .8rem; color: var(--muted); }
+.api-entry pre { overflow-x: auto; padding: .8rem .9rem; font: .88rem/1.6 var(--mono); border-bottom: 1px solid var(--line); }
+.api-entry p { padding: .75rem .9rem; max-width: none; }
+.sound-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .8rem; margin: 1.1rem 0; }
+.sound { padding: .8rem .9rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--panel); }
+.sound strong { display: block; color: var(--text); margin-bottom: .1rem; }
+.sound span { display: block; color: var(--muted); font-size: .88rem; margin-bottom: .55rem; }
+.sound audio { width: 100%; height: 2.4rem; }
+.home-body { padding-block: 1rem 4rem; }
+.home-body > section + section { margin-top: 3rem; padding-top: 2.4rem; border-top: 1px solid var(--line); }
+.home-body h2 { margin-bottom: .9rem; font-size: clamp(1.7rem, 3vw, 2.28rem); letter-spacing: -.044em; }
+.home-body p { max-width: 75ch; color: var(--muted); }
+.home-body p + p { margin-top: .85rem; }
+.home-body p code, .home-body dd code { color: var(--text); background: var(--raised); border-radius: .2em; padding: .1em .25em; font-size: .92em; }
+</style>
+<section>
+  <h2 id="tasks">Mise tasks</h2>
+  <p>Run every command from a checkout, through Mise so that it uses the locked tools and the pinned Goose compiler.</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>mise run help</code></td><td>Lists the tasks. Works offline.</td></tr>
+      <tr><td><code>mise run setup</code></td><td>Installs the locked CMake, Ninja and Python, builds the pinned Goose compiler into <code>.artifacts/goose-build</code> and writes <code>platform/aukio.goose</code> for each example and test.</td></tr>
+      <tr><td><code>mise run build</code></td><td>Builds every example as a native executable in release and debug, then starts the hello server and asks it for <code>/healthz</code> over a real socket. Needs a C compiler.</td></tr>
+      <tr><td><code>mise run test</code></td><td>Runs the test groups below.</td></tr>
+      <tr><td><code>mise run test:lint</code></td><td>Goose formatting, a type check of every example and test program, a layout anchor for every non-generic coroutine, the pure-Goose tree check, and the README's source digest.</td></tr>
+      <tr><td><code>mise run test:unit</code></td><td>The head parser against about forty good and hostile heads, the router and the JSON encoder and decoder, compared with recorded output.</td></tr>
+      <tr><td><code>mise run test:sim</code></td><td>Whole connections through the real server on the simulation backend: routing and extraction, bodies, keep-alive, pipelining, <code>Expect</code>, timeouts at exact virtual times, graceful shutdown, the connection limit and seeded faults, compared with recorded output.</td></tr>
+      <tr><td><code>mise run test:integration</code></td><td>Serves the leaderboard example on a real loopback port and drives it with a plain socket client: health, readiness, errors, a smuggling attempt, a replay and a board, and pipelined requests.</td></tr>
+      <tr><td><code>mise run test:security</code></td><td>Smuggling and desynchronisation attempts, protocol abuse and 600 seeded mutations of valid requests, with a leak check.</td></tr>
+    </tbody>
+  </table></div>
+  <p>The test programs compare their output with <code>tests/expected/*.out</code>. After an intended change, <code>PUFFIN_UPDATE=1 python tools/run_tests.py sim</code> rewrites the file from the current output; review the diff before committing it.</p>
+</section>
+<section>
+  <h2 id="running">Running the examples</h2>
+  <p>Each example takes an optional port. Run it with <code>goose run</code> through Mise:</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Command</th><th>What you get</th></tr></thead>
+    <tbody>
+      <tr><td><code>mise exec -- goose run examples/hello/main.goose -- 8080</code></td><td><code>GET /?who=ada</code> and <code>GET /healthz</code>.</td></tr>
+      <tr><td><code>mise exec -- goose run examples/json_api/main.goose -- 8080</code></td><td>Create, read, list and delete notes as JSON.</td></tr>
+      <tr><td><code>API_KEY=secret mise exec -- goose run examples/auth/main.goose -- 8080</code></td><td><code>GET /me</code> with <code>Authorization: Bearer secret</code>; <code>/healthz</code> is open.</td></tr>
+      <tr><td><code>mise exec -- goose run examples/timeouts/main.goose -- 8080</code></td><td><code>GET /wait?ms=5000</code> gets <code>503</code> after one second.</td></tr>
+      <tr><td><code>mise exec -- goose run examples/shutdown/main.goose -- 8080</code></td><td>Ctrl-C drains for ten seconds; a request in flight finishes.</td></tr>
+      <tr><td><code>mise exec -- goose run examples/leaderboard/main.goose -- 8080</code></td><td><code>POST /replays</code>, <code>GET /boards/{name}</code>, <code>/healthz</code>, <code>/readyz</code>; SIGINT and SIGTERM drain.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Add <code>--debug</code> to <code>goose run</code> for overflow and tag checks, or build a native executable with <code>goose build examples/hello/main.goose -o hello</code>.</p>
+</section>
+<section>
+  <h2 id="environment">Environment, files and ports</h2>
+  <p>Puffin reads no environment variables and no files; the application passes everything in <code>puffin::Config</code>. The examples read the port from their first argument and <code>examples/auth</code> reads <code>API_KEY</code>. The generated <code>platform/aukio.goose</code> files and <code>.artifacts/</code> are git-ignored.</p>
+</section>
+<section>
+  <h2 id="troubleshooting">Troubleshooting</h2>
+  <dl>
+    <dt id="missing-platform"><code>cannot find the module platform.aukio</code></dt><dd>Run <code>mise run setup</code>, which writes <code>platform/aukio.goose</code> next to each program. In your own program, generate it with Aukio's <code>tools/gen_platform.goose</code>.</dd>
+    <dt><code>listen failed: Err.AddrInUse</code></dt><dd>Another process owns the port. Pass another port as the first argument.</dd>
+    <dt><code>puffin: the routes have problems</code></dt><dd>The lines above it name each route and what is wrong: a handler field missing from the task table, a parameter the handler does not read, a duplicate route.</dd>
+    <dt><code>cannot clear ...: global tasks may hold a reference into it</code></dt><dd>Goose's rule for growable globals (draft section 5.1): do not <code>clear</code>, <code>resize</code> or <code>pop</code> a growable global array while a task frame might hold a slice of it. Use a local array, or only <code>push</code>.</dd>
+    <dt>A <code>500</code> with a handler that works in a test</dt><dd>The response did not fit <code>Config.write_buffer</code>. Raise it, or return less.</dd>
+  </dl>
+</section>
+
+  </article>
+</div>
+  </main>
+</body>
+</html>
