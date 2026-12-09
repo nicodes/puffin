@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="An HTTP/1.1 server framework for Goose: typed routes and extractors, JSON, timeouts and graceful shutdown, tested on a simulated network.">
+  <meta name="theme-color" content="#101419">
+  <meta property="og:title" content="Guides · Puffin">
+  <meta property="og:description" content="An HTTP/1.1 server framework for Goose: typed routes and extractors, JSON, timeouts and graceful shutdown, tested on a simulated network.">
+
+  <title>Guides · Puffin</title>
+  <link rel="canonical" href="https://nicodes.github.io/puffin/guide/">
+
+  <link rel="stylesheet" href="../assets/site.css">
+  <script src="../assets/site.js" defer></script>
+
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a class="brand" href="../" aria-label="Puffin home"><span class="brand-icon" aria-hidden="true">P</span>Puffin</a>
+      <nav class="navigation" aria-label="Main navigation"><a href="../start/">Quickstart</a><a href="../guide/" aria-current="page">Guides</a><a href="../api/">API</a><a href="../commands/">Commands</a><a href="https://github.com/nicodes/puffin">GitHub</a></nav>
+    </div>
+  </header>
+  <main id="main">
+<div class="docs-layout wrap">
+  <aside class="on-page">
+    <nav aria-label="On this page">
+      <details open><summary>Getting started</summary><div class="on-page-subsections" role="group" aria-label="Getting started topics"><a href="#basics">Handlers and the task table</a>
+<a href="#serve">Serving</a></div></details>
+      <details open><summary>Routing and requests</summary><div class="on-page-subsections" role="group" aria-label="Routing and requests topics"><a href="#requests">Routes</a>
+<a href="#extractors">Extractors</a>
+<a href="#rejections">Rejections</a></div></details>
+      <details open><summary>Responses and JSON</summary><div class="on-page-subsections" role="group" aria-label="Responses and JSON topics"><a href="#responses">Returning a response</a>
+<a href="#json">JSON</a></div></details>
+      <details open><summary>Layers</summary><div class="on-page-subsections" role="group" aria-label="Layers topics"><a href="#layers">How layers work</a>
+<a href="#custom-layer">Your own layer</a></div></details>
+      <details open><summary>Timeouts, shutdown and limits</summary><div class="on-page-subsections" role="group" aria-label="Timeouts, shutdown and limits topics"><a href="#operating">Timeouts</a>
+<a href="#shutdown">Graceful shutdown</a>
+<a href="#limits">Limits</a>
+<a href="#parser">What the parser refuses</a></div></details>
+      <details open><summary>Testing</summary><div class="on-page-subsections" role="group" aria-label="Testing topics"><a href="#testing">Whole connections on the simulation backend</a>
+<a href="#hostile">Hostile input</a></div></details>
+      <details open><summary>Example: a leaderboard API</summary><div class="on-page-subsections" role="group" aria-label="Example: a leaderboard API topics"><a href="#example">Submit a replay, read a board</a></div></details>
+      <details open><summary>Deploying</summary><div class="on-page-subsections" role="group" aria-label="Deploying topics"><a href="#deploying">Behind a proxy</a>
+<a href="#examples-list">The examples</a></div></details>
+    </nav>
+  </aside>
+  <article class="article">
+    <h1 class="visually-hidden">Guides</h1>
+<style>
+/* Aukio site-local styles. The shared theme files stay untouched. */
+.article table { width: 100%; border-collapse: collapse; margin: 1.1rem 0; font-size: .94rem; }
+.article th, .article td { text-align: left; vertical-align: top; padding: .6rem .75rem; border-bottom: 1px solid var(--line); }
+.article th { color: var(--text); background: var(--raised); font-weight: 650; }
+.article td { color: var(--muted); background: var(--panel); }
+.article td code, .article th code, .article li code, .article dd code, .article dt code {
+  color: var(--text); background: var(--raised); border-radius: .2em; padding: .1em .25em; font-size: .92em;
+}
+.article .table-scroll { overflow-x: auto; }
+.article ul, .article ol { color: var(--muted); max-width: 75ch; padding-left: 1.3rem; }
+.article li + li { margin-top: .35rem; }
+.article h3 { margin-top: 1.8rem; margin-bottom: .75rem; font-size: clamp(1.3rem, 2vw, 1.65rem); letter-spacing: -.025em; }
+.article section > h3:first-of-type { margin-top: 1.4rem; }
+.article dl { max-width: 75ch; }
+.article dt { margin-top: .85rem; color: var(--text); font-weight: 650; }
+.article dd { margin: .2rem 0 0; color: var(--muted); }
+.article .api-map { max-width: none; }
+.article .api-map dt { margin-top: 0; }
+.article .api-map dd a { color: inherit; }
+.api-entry { margin: 1rem 0; border: 1px solid var(--line); border-radius: .65rem; background: var(--panel); overflow: hidden; scroll-margin-top: 6rem; }
+.api-entry:target { border-color: var(--mint); }
+.api-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .7rem; padding: .55rem .9rem; background: var(--raised); font: 650 .95rem/1.4 var(--mono); }
+.api-head a:not(.api-source) { color: var(--text); text-decoration: none; }
+.api-kind { color: var(--lavender); font-weight: 500; }
+.api-source { margin-left: auto; font-weight: 400; font-size: .8rem; color: var(--muted); }
+.api-entry pre { overflow-x: auto; padding: .8rem .9rem; font: .88rem/1.6 var(--mono); border-bottom: 1px solid var(--line); }
+.api-entry p { padding: .75rem .9rem; max-width: none; }
+.sound-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .8rem; margin: 1.1rem 0; }
+.sound { padding: .8rem .9rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--panel); }
+.sound strong { display: block; color: var(--text); margin-bottom: .1rem; }
+.sound span { display: block; color: var(--muted); font-size: .88rem; margin-bottom: .55rem; }
+.sound audio { width: 100%; height: 2.4rem; }
+.home-body { padding-block: 1rem 4rem; }
+.home-body > section + section { margin-top: 3rem; padding-top: 2.4rem; border-top: 1px solid var(--line); }
+.home-body h2 { margin-bottom: .9rem; font-size: clamp(1.7rem, 3vw, 2.28rem); letter-spacing: -.044em; }
+.home-body p { max-width: 75ch; color: var(--muted); }
+.home-body p + p { margin-top: .85rem; }
+.home-body p code, .home-body dd code { color: var(--text); background: var(--raised); border-radius: .2em; padding: .1em .25em; font-size: .92em; }
+</style>
+<section>
+  <h2 id="basics">Getting started</h2>
+  <h3 id="handlers">Handlers and the task table</h3>
+  <p>A handler is a coroutine named in your task table. It takes one parameter called <code>input</code>, and Puffin builds that value from the request before the handler starts: every field of the <code>input</code> struct is an extractor. The return type is the response. A handler yields <code>aukio::Waits</code> and resumes with <code>aukio::Event</code> like any Aukio task, so it can wait on timers, channels and sockets with ordinary calls.</p>
+  <p>The task table is a <code>root struct</code> with one array of <code>aukio::Cell</code> per coroutine. Besides your handlers it holds <code>puffin_conn&lt;Tasks, Layers&gt;</code>, one per open connection, and <code>puffin_accept&lt;Tasks, Layers&gt;</code>, the accept loop. <code>Layers</code> is a struct of your layers, or <code>puffin::NoLayers</code>. The routes find a handler by its field name, so a coroutine whose parameter is not named <code>input</code> (a background task, say) is not routable.</p>
+  <h3 id="serve">Serving</h3>
+  <p><code>puffin::serve(tasks, layers, routes[..], puffin::Config { port: 8080 })</code> checks the routes, listens and starts the accept loop; it returns <code>aukio::Err.Ok</code> or the error of the listen (<code>aukio::Err.AddrInUse</code>, for example). Run the tasks with <code>aukio::run(tasks)</code>. <code>puffin::setup</code> does everything except listening, for tests that attach their own streams. <code>puffin::local_addr()</code> tells you the port after listening on port 0.</p>
+  <p><code>puffin::Config</code> holds every limit and timeout and every field has a safe default. They are explained below, under <a href="#limits">limits</a> and <a href="#timeouts">timeouts</a>.</p>
+  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>hello-main.goose</strong><button type="button" class="copy" data-copy aria-label="Copy hello-main.goose" hidden></button></div><pre tabindex="0"><code>import aukio from &quot;github.com/nicodes/aukio@v0.2.2&quot;;
+import puffin from &quot;../..&quot;;
+import platform.aukio;
+import os;
+import std;
+import tasks;
+
+// goose run examples/hello/main.goose [-- PORT]    then:   curl &#x27;localhost:8080/?who=ada&#x27;
+fn main() {
+    var port = 8080;
+    let a = args();
+    if a.len &gt; 1 { let p, ok = parse_int(a[1]); if ok { port = p; } }
+    let routes = [puffin::get(&quot;/&quot;, &quot;hello&quot;), puffin::get(&quot;/healthz&quot;, &quot;health&quot;)];
+    let e = puffin::serve(tasks, layers, routes[..], puffin::Config { port: port as! u16 });
+    if e != aukio::Err.Ok { print(&quot;listen failed: &quot;, e); return; }
+    print(&quot;listening on port &quot;, port);
+    aukio::run(tasks);
+}</code></pre></div>
+</section>
+<section>
+  <h2 id="requests">Routing and requests</h2>
+  <h3 id="routes">Routes</h3>
+  <p>A route is made with <code>puffin::get</code>, <code>post</code>, <code>put</code>, <code>patch</code> or <code>delete</code>, taking a pattern and the handler's field name. A pattern is a sequence of segments: a literal, <code>{name}</code> that matches one segment, or <code>{*rest}</code> that matches the rest of the path and must come last. A static segment beats a parameter, which beats a wildcard, whatever the order of the table. <code>HEAD</code> is answered from <code>GET</code> without the body. A path that exists under other methods gets <code>405</code> with an <code>Allow</code> header; one that matches nothing gets <code>404</code>, unless the table has a <code>puffin::fallback</code> handler. <code>puffin::nest(out, "/v1", sub[..])</code> prefixes a group of routes.</p>
+  <p>Percent-escapes in a parameter are decoded after routing. Dot segments are not resolved: <code>/a/../b</code> is a path of three segments.</p>
+  <p><code>puffin::check</code> runs inside <code>serve</code> and <code>setup</code>, and reports at startup: a handler field that does not exist (with a suggestion for a typo), a field whose parameter is not named <code>input</code>, a pattern parameter that the handler does not read, a <code>Path</code> field with no matching parameter, two routes that can never be told apart, a malformed pattern, and a handler with more than one body extractor.</p>
+  <h3 id="extractors">Extractors</h3>
+  <p>The fields of the <code>input</code> struct are filled from the request. A field of type <code>puffin::Path&lt;T&gt;</code> reads the pattern's parameters into the fields of <code>T</code> by name; <code>puffin::Query&lt;T&gt;</code> and <code>puffin::Form&lt;T&gt;</code> read the query string and a form body; <code>puffin::Headers&lt;T&gt;</code> reads headers, where a field <code>x_request_id</code> is the header <code>x-request-id</code>; <code>puffin::Bearer</code> reads <code>Authorization: Bearer ...</code>; <code>puffin::Body</code> gives the raw body, read with <code>puffin::bytes</code>; <code>puffin::Json&lt;T&gt;</code> decodes a JSON body into <code>T</code>; and <code>puffin::None</code> reads nothing.</p>
+  <p>Fields of <code>T</code> may be integers, floats, <code>bool</code>, enums (written as their variant names) and <code>u8[..N]</code> text. A field with a default is optional; a field without one is required. Unknown keys are ignored. A handler may have at most one body extractor (<code>Json</code>, <code>Body</code> or <code>Form</code>), and extractors that read the head run before the body is read, so a bad path never costs a body read.</p>
+  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>json_api-tasks.goose</strong><button type="button" class="copy" data-copy aria-label="Copy json_api-tasks.goose" hidden></button></div><pre tabindex="0"><code>// A JSON API over an in-memory list of notes: create, read, list with a filter, delete. Errors from malformed input (a bad
+// id, bad JSON, a missing field) are answered by Puffin with the right status before a handler runs.
+struct Note { id: i64, title: u8[..64], done: bool = false }
+struct NewNote { title: u8[..64], done: bool = false }
+struct NoteList { items: Note[..50] = [], total: i64 = 0 }
+struct NoteId { id: i64 }
+struct Filter { done: bool = false, only_done: bool = false, limit: i64 = 20 }
+
+fn puffin_json_put(out: u8[&gt;..]&amp;, v: Note[..50]&amp;) { puffin_json_put_items(out, v[..]); }
+fn puffin_json_get(r: puffin::JsonReader&amp;, v: Note[..50]&amp;) { puffin_json_get_limited(r, v, default&lt;Note&gt;()); }
+
+var notes:   Note[&gt;..] = [];
+var next_id: i64       = 1;
+
+struct CreateIn { body: puffin::Json&lt;NewNote&gt; }
+struct OneIn { path: puffin::Path&lt;NoteId&gt; }
+struct ListIn { query: puffin::Query&lt;Filter&gt; }
+
+coro fn create(input: CreateIn) -&gt; puffin::WithStatus&lt;puffin::Json&lt;Note&gt;&gt; yield aukio::Waits resume aukio::Event {
+    let n = Note { id: next_id, title: input.body.value.title, done: input.body.value.done };
+    next_id += 1;
+    notes.push(n);
+    return puffin::with_status(201, puffin::Json&lt;Note&gt; { n });
+}
+
+coro fn get(input: OneIn) -&gt; puffin::Either&lt;puffin::Json&lt;Note&gt;, puffin::Status&gt; yield aukio::Waits resume aukio::Event {
+    for i in notes.len {
+        if notes[i].id == input.path.value.id { return puffin::first&lt;puffin::Json&lt;Note&gt;, puffin::Status&gt;(puffin::Json&lt;Note&gt; { notes[i] }); }
+    }
+    return puffin::second&lt;puffin::Json&lt;Note&gt;, puffin::Status&gt;(puffin::status(404));
+}
+
+coro fn list(input: ListIn) -&gt; puffin::Json&lt;NoteList&gt; yield aukio::Waits resume aukio::Event {
+    var l = NoteList {};
+    let f = input.query.value;
+    for i in notes.len {
+        if f.only_done &amp;&amp; notes[i].done != f.done { continue; }
+        l.total += 1;
+        if l.items.len &lt; f.limit &amp;&amp; l.items.len &lt; 50 { l.items.push(notes[i]); }
+    }
+    return puffin::Json&lt;NoteList&gt; { l };
+}
+
+coro fn remove(input: OneIn) -&gt; puffin::Status yield aukio::Waits resume aukio::Event {
+    for i in notes.len {
+        if notes[i].id == input.path.value.id {
+            // a removed note keeps its slot but gets an id nobody can ask for
+            notes[i].id = -1;
+            return puffin::status(204);
+        }
+    }
+    return puffin::status(404);
+}
+
+root struct Tasks {
+    conns:  aukio::Cell&lt;puffin_conn&lt;Tasks, Layers&gt;&gt;[&gt;..]   = [],
+    accept: aukio::Cell&lt;puffin_accept&lt;Tasks, Layers&gt;&gt;[&gt;..] = [],
+    create: aukio::Cell&lt;create&gt;[&gt;..]                       = [],
+    get:    aukio::Cell&lt;get&gt;[&gt;..]                          = [],
+    list:   aukio::Cell&lt;list&gt;[&gt;..]                         = [],
+    remove: aukio::Cell&lt;remove&gt;[&gt;..]                       = [],
+}
+struct Layers { id: puffin::RequestId, log: puffin::AccessLog }
+var tasks: Tasks = Tasks { .. };
+var layers = Layers { id: puffin::RequestId {}, log: puffin::AccessLog {} };</code></pre></div>
+  <h3 id="rejections">Rejections</h3>
+  <p>When an extractor fails the handler does not start and Puffin answers with a plain-text body that says what was wrong:</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Status</th><th>When</th></tr></thead>
+    <tbody>
+      <tr><td><code>400</code></td><td>A path or query value that does not parse, a missing required query or header field, a malformed head or chunked body.</td></tr>
+      <tr><td><code>401</code></td><td><code>Bearer</code> with no <code>Authorization: Bearer</code> header.</td></tr>
+      <tr><td><code>404</code>, <code>405</code></td><td>No route, or a route for another method (with <code>Allow</code>).</td></tr>
+      <tr><td><code>408</code></td><td>The head or the body did not arrive in time.</td></tr>
+      <tr><td><code>413</code></td><td>A body over <code>body_capacity</code>; answered before an <code>Expect: 100-continue</code> body is invited.</td></tr>
+      <tr><td><code>414</code>, <code>431</code></td><td>A request target over <code>max_uri</code>; a head over <code>read_buffer</code> or with more than <code>max_headers</code> headers.</td></tr>
+      <tr><td><code>415</code></td><td><code>Json</code> without <code>Content-Type: application/json</code>.</td></tr>
+      <tr><td><code>422</code></td><td>A JSON body that is not valid JSON of the expected shape.</td></tr>
+      <tr><td><code>501</code>, <code>505</code></td><td>A transfer coding other than <code>chunked</code>; an HTTP version other than 1.0 and 1.1.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+<section>
+  <h2 id="responses">Responses and JSON</h2>
+  <h3 id="returning">Returning a response</h3>
+  <p>A handler returns <code>puffin::Text</code> (<code>puffin::text("ok")</code>, or <code>text_as</code> for another content type), <code>puffin::Json&lt;T&gt;</code>, <code>puffin::Status</code> (<code>puffin::status(204)</code>) or <code>puffin::Redirect</code>. Wrap any of them with <code>puffin::with_status(201, body)</code> or <code>puffin::with_header("etag", value, body)</code>. A handler that sometimes returns one thing and sometimes another returns <code>puffin::Either&lt;A, B&gt;</code>, made with <code>puffin::first</code> and <code>puffin::second</code>. The whole response (head and body) has to fit <code>Config.write_buffer</code>, 32 KiB by default; one that does not becomes a <code>500</code>. A handler cannot return a slice of its own <code>input</code> or locals, because Goose rejects a reference that outlives its owner: return a struct that owns its text, as <code>Json</code> does.</p>
+  <h3 id="json">JSON</h3>
+  <p><code>puffin::json_encode</code> and <code>puffin::json_decode</code> work on any struct with no per-type code: integers, floats, <code>bool</code>, nested structs, enums, <code>u8[..N]</code> text, and <code>i64[..4]</code>-style arrays. Decoding is strict: a number must be written as JSON writes it, a string must be valid UTF-8 and escapes are decoded, nesting is capped, and a field of the wrong type is an error. Strings that do not fit their <code>u8[..N]</code> are an error, not truncated.</p>
+  <p>Goose cannot yet write one overload for every limited-array size, so Puffin provides the text sizes 16, 32, 64, 128, 256, 512, 1024 and 4096 and leaves the rest to one-line overloads in your own code. A list of structs and an enum each need one pair of lines, as in <code>examples/json_api</code> (<code>Note[..50]</code>) and below (an enum <code>Sort</code>):</p>
+  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>overloads.goose</strong><button type="button" class="copy" data-copy aria-label="Copy overloads" hidden></button></div><pre tabindex="0"><code>enum Sort { Asc, Desc }
+fn puffin_json_put(out: u8[>..]&amp;, v: Sort&amp;) { puffin_json_enum_put(out, v); }
+fn puffin_json_get(r: puffin::JsonReader&amp;, v: Sort&amp;) { puffin_json_enum_get(r, v); }
+fn puffin_scalar(dst: Sort&amp;, s: const u8[:]) -> bool { return puffin_scalar_enum(dst, s); }
+
+fn puffin_json_put(out: u8[>..]&amp;, v: Entry[..50]&amp;) { puffin_json_put_items(out, v[..]); }
+fn puffin_json_get(r: puffin::JsonReader&amp;, v: Entry[..50]&amp;) { puffin_json_get_limited(r, v, default&lt;Entry&gt;()); }</code></pre></div>
+  <p>The first three lines let <code>Sort</code> be a JSON field and a query or path value; the last two a list of up to 50 entries. These overload names are top-level, not in the <code>puffin</code> namespace, because Goose finds an overload by name across files only when it is top-level.</p>
+</section>
+<section>
+  <h2 id="layers">Layers</h2>
+  <h3 id="layer-model">How layers work</h3>
+  <p>A layer is a struct, and your <code>Layers</code> struct has one field per layer. For each layer type, two overloads say what it does: <code>puffin_before(l, req, writer) -&gt; puffin::Flow</code> runs before routing, top to bottom, and may answer the request itself by filling the writer and returning <code>puffin::Flow.Respond</code>; <code>puffin_after(l, req, writer)</code> runs bottom to top on every response, including errors a rejection or a hook produced, and may change the status, add headers or replace the body. A layer lives in a global, so a rate limiter or a counter is shared by every request as written.</p>
+  <p>Puffin has three: <code>puffin::RequestId</code> (uses a sensible <code>X-Request-Id</code> from the client or makes a random one, and echoes it), <code>puffin::AccessLog</code> (one line per response: method, path, status and microseconds) and <code>puffin::Cors</code> (allowed origins, methods, headers, max age and credentials; a preflight is answered <code>204</code> by the layer, and a request from another origin gets no CORS headers).</p>
+  <h3 id="custom-layer">Your own layer</h3>
+  <p>The auth example is a layer that checks an API key on every request but the health check, answers <code>401</code> itself and composes with the <code>Bearer</code> extractor:</p>
+  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>auth-tasks.goose</strong><button type="button" class="copy" data-copy aria-label="Copy auth-tasks.goose" hidden></button></div><pre tabindex="0"><code>// Authentication as a layer. `ApiKey` is the application&#x27;s own layer: its `before` hook runs for every request, before routing,
+// and answers 401 itself when the key is wrong, so no handler runs. `/me` also reads the token with the `Bearer` extractor,
+// to show that the two compose. The key comes from the environment in `main`.
+struct ApiKey { key: u8[..64] = &quot;&quot; }
+
+fn puffin_before(l: ApiKey&amp;, r: puffin::Req&amp;, w: puffin::Writer&amp;) -&gt; puffin::Flow {
+    // the health check is open
+    if puffin::path(r) == &quot;/healthz&quot; { return puffin::Flow.Continue; }
+    let h = puffin::header(r, &quot;authorization&quot;);
+    if h.len &gt; 7 &amp;&amp; h[0..7] == &quot;Bearer &quot; &amp;&amp; h[7..] == l.key[..] { return puffin::Flow.Continue; }
+    puffin::set_status(w, 401);
+    puffin::add_header(w, &quot;www-authenticate&quot;, &quot;Bearer realm=\&quot;example\&quot;&quot;);
+    puffin::write(w, &quot;401 Unauthorized\n&quot;);
+    return puffin::Flow.Respond;
+}
+fn puffin_after(l: ApiKey&amp;, r: puffin::Req&amp;, w: puffin::Writer&amp;) {}
+
+struct Who { name: u8[..16] }
+struct MeIn { token: puffin::Bearer }
+
+coro fn me(input: MeIn) -&gt; puffin::Json&lt;Who&gt; yield aukio::Waits resume aukio::Event {
+    var w = Who { name: &quot;key holder&quot; };
+    return puffin::Json&lt;Who&gt; { w };
+}
+coro fn health(input: puffin::None) -&gt; puffin::Text yield aukio::Waits resume aukio::Event {
+    return puffin::text(&quot;ok&quot;);
+}
+
+struct Layers { id: puffin::RequestId, auth: ApiKey }
+root struct Tasks {
+    conns:  aukio::Cell&lt;puffin_conn&lt;Tasks, Layers&gt;&gt;[&gt;..]   = [],
+    accept: aukio::Cell&lt;puffin_accept&lt;Tasks, Layers&gt;&gt;[&gt;..] = [],
+    me:     aukio::Cell&lt;me&gt;[&gt;..]                           = [],
+    health: aukio::Cell&lt;health&gt;[&gt;..]                       = [],
+}
+var tasks: Tasks = Tasks { .. };
+var layers = Layers { id: puffin::RequestId {}, auth: ApiKey {} };</code></pre></div>
+</section>
+<section>
+  <h2 id="operating">Timeouts, shutdown and limits</h2>
+  <h3 id="timeouts">Timeouts</h3>
+  <p>Every wait in a connection has a deadline, all in milliseconds in <code>puffin::Config</code>: <code>header_timeout_ms</code> (the whole head, counted from its first byte, so a slow loris is cut off), <code>idle_timeout_ms</code> (a keep-alive connection waiting for its next request), <code>body_timeout_ms</code>, <code>request_timeout_ms</code> (the handler), and <code>write_timeout_ms</code> (one response). A request that is too slow in its head or body gets <code>408</code> and the connection closes.</p>
+  <p>The handler deadline is per route: <code>puffin::with_timeout(puffin::get("/slow", "slow"), 100)</code>. When it passes, the client gets <code>503</code> at once, and the handler is cancelled: its current Aukio wait returns <code>aukio::Err.Cancelled</code>, it has <code>grace_ms</code> (100 by default) to release what it holds and return, and then it is stopped. A handler that finishes during the grace is not an answer, because the client already has its <code>503</code>.</p>
+  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>timeouts-tasks.goose</strong><button type="button" class="copy" data-copy aria-label="Copy timeouts-tasks.goose" hidden></button></div><pre tabindex="0"><code>// Timeouts. Every request has a deadline (`request_timeout_ms`, 30 s by default), and a route can set its own with
+// `puffin::with_timeout`. When it passes, the client gets 503 at once and the handler is cancelled: its `aukio_sleep` returns
+// `Err.Cancelled`, it may clean up for `grace_ms`, and then it is stopped. Slow clients are bounded too: the whole head
+// must arrive within `header_timeout_ms`, the body within `body_timeout_ms`, and an idle keep-alive connection closes
+// after `idle_timeout_ms`.
+var cleanups: i64 = 0;
+
+struct Wait { ms: i64 = 100 }
+struct WaitIn { query: puffin::Query&lt;Wait&gt; }
+
+coro fn wait(input: WaitIn) -&gt; puffin::Text yield aukio::Waits resume aukio::Event {
+    let e = aukio_sleep(input.query.value.ms);
+    if e == aukio::Err.Cancelled {
+        // cancelled by the deadline: release what the handler holds, quickly
+        cleanups += 1;
+        return puffin::text(&quot;cancelled&quot;);
+    }
+    return puffin::text(&quot;done&quot;);
+}
+coro fn count(input: puffin::None) -&gt; puffin::Text yield aukio::Waits resume aukio::Event {
+    return puffin::text(if cleanups == 0 { &quot;0 cleanups&quot; } else { &quot;cleanups happened&quot; });
+}
+
+root struct Tasks {
+    conns:  aukio::Cell&lt;puffin_conn&lt;Tasks, puffin::NoLayers&gt;&gt;[&gt;..]   = [],
+    accept: aukio::Cell&lt;puffin_accept&lt;Tasks, puffin::NoLayers&gt;&gt;[&gt;..] = [],
+    wait:   aukio::Cell&lt;wait&gt;[&gt;..]                                   = [],
+    count:  aukio::Cell&lt;count&gt;[&gt;..]                                  = [],
+}
+var tasks: Tasks = Tasks { .. };
+var layers = puffin::NoLayers {};</code></pre></div>
+  <h3 id="shutdown">Graceful shutdown</h3>
+  <p><code>puffin::shutdown(tasks, layers, 10000)</code> stops accepting and closes idle connections; every request in flight finishes and its response carries <code>connection: close</code>; whatever is still open after 10000 ms is cut off, and its handler is cancelled. Call it from a task, after a signal for instance, and keep running the tasks until <code>aukio::run</code> returns. <code>puffin::drained()</code>, <code>puffin::open_connections()</code> and <code>puffin::requests_served()</code> read the state.</p>
+  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>shutdown-tasks.goose</strong><button type="button" class="copy" data-copy aria-label="Copy shutdown-tasks.goose" hidden></button></div><pre tabindex="0"><code>// Graceful shutdown. `stopper` waits for SIGINT or SIGTERM and calls `puffin::shutdown`: the listener closes, idle
+// connections close at once, each request in flight finishes (its response says `connection: close`), and after the drain
+// time whatever is left is stopped. `aukio::run` returns when nothing is left to run.
+var layers = puffin::NoLayers {};
+
+coro fn slow(input: puffin::None) -&gt; puffin::Text yield aukio::Waits resume aukio::Event {
+    let e = aukio_sleep(3000);
+    return puffin::text(&quot;finished&quot;);
+}
+
+coro fn stopper(drain_ms: i64) yield aukio::Waits resume aukio::Event {
+    let s = aukio_select2(aukio_signal { 2 }, aukio_signal { 15 });
+    print(&quot;signal received, draining for &quot;, drain_ms, &quot; ms&quot;);
+    puffin::shutdown(tasks, layers, drain_ms);
+}
+
+root struct Tasks {
+    conns:   aukio::Cell&lt;puffin_conn&lt;Tasks, puffin::NoLayers&gt;&gt;[&gt;..]   = [],
+    accept:  aukio::Cell&lt;puffin_accept&lt;Tasks, puffin::NoLayers&gt;&gt;[&gt;..] = [],
+    slow:    aukio::Cell&lt;slow&gt;[&gt;..]                                   = [],
+    stopper: aukio::Cell&lt;stopper&gt;[&gt;..]                                = [],
+}
+var tasks: Tasks = Tasks { .. };</code></pre></div>
+  <h3 id="limits">Limits</h3>
+  <p>Memory is pooled and bounded. <code>max_conns</code> caps open connections (the accept loop waits when the pool is full, and backs off when the operating system runs out of file descriptors), <code>read_buffer</code> is the per-connection buffer a request head must fit, <code>max_headers</code> and <code>max_uri</code> bound the head, <code>write_buffer</code> bounds a response, <code>body_capacity</code> and <code>max_bodies</code> bound the bodies held for handlers, and <code>max_age_ms</code> and <code>max_requests</code> retire long-lived connections with jitter so a fleet does not reconnect together. <code>close_after_response</code> turns keep-alive off.</p>
+  <h3 id="parser">What the parser refuses</h3>
+  <p>The parser is strict because lenient parsing is how request smuggling happens. It refuses, with <code>400</code> and a closed connection: a bare line feed or carriage return, whitespace before a header's colon, folded headers, control bytes and NUL, a missing <code>Host</code> on HTTP/1.1, two different <code>Content-Length</code> values or a list of them, a <code>Content-Length</code> that is not plain digits, <code>Content-Length</code> together with <code>Transfer-Encoding</code>, a repeated <code>Transfer-Encoding</code>, and chunk sizes that are signed, too long, overflow or lack their line ending. Identical repeated lengths are accepted. Absolute-form targets and <code>CONNECT</code> are refused, and non-ASCII bytes in a path must be percent-encoded. The error response to a request whose body was not read is followed by a short drain, so the unread body is not parsed as the next request.</p>
+</section>
+<section>
+  <h2 id="testing">Testing</h2>
+  <h3 id="sim">Whole connections on the simulation backend</h3>
+  <p>Select Aukio's simulation backend with <code>aukio_testing::use_sim(seed)</code>, set the server up with <code>puffin::setup(tasks, routes[..], config)</code> (no socket), and drive connections with <code>puffin_testing</code>. <code>puffin_testing::request(tasks, layers, raw, out)</code> opens a connection, sends the raw request bytes, closes its writing half, runs the tasks and returns the parsed first response, leaving the raw bytes in <code>out</code>. For several steps, <code>connect</code>, <code>send</code>, <code>recv</code>, <code>advance</code> and <code>closed_by_server</code> give control of the conversation and of the virtual clock, and <code>puffin_testing::header</code> and <code>body</code> read a response.</p>
+  <p>The real parser, router, extractors, layers, handler tasks and timeouts run; only the sockets are simulated. Timeouts therefore happen at exact virtual times, and <code>aukio_testing::faults</code> makes reads and writes short, spurious or reset from a seed, so a failing test is a seed. The repository's own tests check, among others: a slow head cut off at exactly 10000 ms and a keep-alive connection at 60000 ms, a handler cancelled at its route deadline, a shutdown drain that finishes in-flight requests and one that cuts them off, the connection limit, and 20 requests answered correctly under short and spurious I/O for each of several seeds. To serve with the accept loop too, call <code>puffin::serve</code> with port 0 and connect from a task with <code>aukio_connect</code> to <code>puffin::local_addr()</code>.</p>
+  <h3 id="hostile">Hostile input</h3>
+  <p><code>mise run test:security</code> sends smuggling and desynchronisation attempts, protocol abuse (a TLS hello, HTTP/2 preface, NUL bytes) and 600 seeded mutations of valid requests. Every one must end in a well-formed response or a closed connection, and the server must hold no connection afterwards. <code>mise run test:integration</code> runs the leaderboard example on a real loopback port and drives it with a plain socket client.</p>
+</section>
+<section>
+  <h2 id="example">Example: a leaderboard API</h2>
+  <h3 id="leaderboard">Submit a replay, read a board</h3>
+  <p>The shape of a typical game backend: a body that is verified before it counts (here a stand-in that takes a moment, under its own route timeout), a path and query on the read side, request ids and CORS as layers, <code>/healthz</code> and <code>/readyz</code> for a deployment, and a signal handler that drains on Ctrl-C or SIGTERM, with <code>/readyz</code> failing as soon as draining starts.</p>
+  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>leaderboard-tasks.goose</strong><button type="button" class="copy" data-copy aria-label="Copy leaderboard-tasks.goose" hidden></button></div><pre tabindex="0"><code>// A leaderboard API: players submit a score with a replay, and anyone reads the top of a board. The shape is the common one
+// for a game backend: a body that is verified before it counts (here a stand-in that takes a little time, under its own
+// route timeout), a path and query on the read side, and the health and readiness endpoints a deployment needs.
+struct Submission { player: u8[..32], board: u8[..32] = &quot;default&quot;, score: i64, replay: u8[..4096] }
+struct Accepted { rank: i64, score: i64 }
+struct Entry { player: u8[..32], score: i64 }
+struct Board { name: u8[..32], entries: Entry[..50] = [] }
+struct BoardName { name: u8[..32] }
+struct TopN { limit: i64 = 10 }
+
+fn puffin_json_put(out: u8[&gt;..]&amp;, v: Entry[..50]&amp;) { puffin_json_put_items(out, v[..]); }
+fn puffin_json_get(r: puffin::JsonReader&amp;, v: Entry[..50]&amp;) { puffin_json_get_limited(r, v, default&lt;Entry&gt;()); }
+
+struct Row { board: u8[..32], player: u8[..32], score: i64 }
+var rows: Row[&gt;..] = [];
+// Set by main once the server is listening; `/readyz` answers 503 until then and again while draining.
+var ready: bool = false;
+
+struct SubmitIn { body: puffin::Json&lt;Submission&gt; }
+struct BoardIn { path: puffin::Path&lt;BoardName&gt;, query: puffin::Query&lt;TopN&gt; }
+
+// Verification stand-in: a real server would replay the recorded input here. It waits, so the route timeout matters.
+coro fn submit(input: SubmitIn) -&gt; puffin::Either&lt;puffin::WithStatus&lt;puffin::Json&lt;Accepted&gt;&gt;, puffin::WithStatus&lt;puffin::Text&gt;&gt;
+        yield aukio::Waits resume aukio::Event {
+    let s = input.body.value;
+    let e = aukio_sleep(10);
+    if e != aukio::Err.Ok { return puffin::second&lt;puffin::WithStatus&lt;puffin::Json&lt;Accepted&gt;&gt;, puffin::WithStatus&lt;puffin::Text&gt;&gt;(puffin::with_status(503, puffin::text(&quot;verification was cancelled\n&quot;))); }
+    if s.score &lt; 0 || s.replay.len == 0 {
+        return puffin::second&lt;puffin::WithStatus&lt;puffin::Json&lt;Accepted&gt;&gt;, puffin::WithStatus&lt;puffin::Text&gt;&gt;(puffin::with_status(422, puffin::text(&quot;the replay does not verify\n&quot;)));
+    }
+    rows.push(Row { board: s.board, player: s.player, score: s.score });
+    var rank = 1;
+    for i in rows.len { if rows[i].board[..] == s.board[..] &amp;&amp; rows[i].score &gt; s.score { rank += 1; } }
+    return puffin::first&lt;puffin::WithStatus&lt;puffin::Json&lt;Accepted&gt;&gt;, puffin::WithStatus&lt;puffin::Text&gt;&gt;(puffin::with_status(201, puffin::Json&lt;Accepted&gt; { Accepted { rank, s.score } }));
+}
+
+coro fn board(input: BoardIn) -&gt; puffin::Json&lt;Board&gt; yield aukio::Waits resume aukio::Event {
+    var b = Board { name: input.path.value.name };
+    let limit = if input.query.value.limit &lt; 50 { input.query.value.limit } else { 50 };
+    // selection of the best rows, one pass per place
+    var taken: bool[&gt;..] = [];
+    for i in rows.len { taken.push(false); }
+    for place in limit {
+        var best = -1;
+        for i in rows.len {
+            if taken[i] || rows[i].board[..] != b.name[..] { continue; }
+            if best &lt; 0 || rows[i].score &gt; rows[best].score { best = i; }
+        }
+        if best &lt; 0 { break; }
+        taken[best] = true;
+        b.entries.push(Entry { rows[best].player, rows[best].score });
+    }
+    return puffin::Json&lt;Board&gt; { b };
+}
+
+coro fn health(input: puffin::None) -&gt; puffin::Text yield aukio::Waits resume aukio::Event {
+    return puffin::text(&quot;ok\n&quot;);
+}
+coro fn readiness(input: puffin::None) -&gt; puffin::WithStatus&lt;puffin::Text&gt; yield aukio::Waits resume aukio::Event {
+    return puffin::with_status(if ready { 200 } else { 503 }, puffin::text(if ready { &quot;ready\n&quot; } else { &quot;not ready\n&quot; }));
+}
+
+coro fn stopper(drain_ms: i64) yield aukio::Waits resume aukio::Event {
+    let s = aukio_select2(aukio_signal { 2 }, aukio_signal { 15 });
+    ready = false;
+    puffin::shutdown(tasks, layers, drain_ms);
+}
+
+struct Layers { id: puffin::RequestId, cors: puffin::Cors }
+var layers = Layers { id: puffin::RequestId {}, cors: puffin::Cors { origins: &quot;*&quot;, methods: &quot;GET, POST&quot;, headers: &quot;content-type&quot;, max_age: 600, credentials: false } };
+
+root struct Tasks {
+    conns:     aukio::Cell&lt;puffin_conn&lt;Tasks, Layers&gt;&gt;[&gt;..]   = [],
+    accept:    aukio::Cell&lt;puffin_accept&lt;Tasks, Layers&gt;&gt;[&gt;..] = [],
+    submit:    aukio::Cell&lt;submit&gt;[&gt;..]                       = [],
+    board:     aukio::Cell&lt;board&gt;[&gt;..]                        = [],
+    health:    aukio::Cell&lt;health&gt;[&gt;..]                       = [],
+    readiness: aukio::Cell&lt;readiness&gt;[&gt;..]                    = [],
+    stopper:   aukio::Cell&lt;stopper&gt;[&gt;..]                      = [],
+}
+var tasks: Tasks = Tasks { .. };</code></pre></div>
+  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>leaderboard-main.goose</strong><button type="button" class="copy" data-copy aria-label="Copy leaderboard-main.goose" hidden></button></div><pre tabindex="0"><code>import aukio from &quot;github.com/nicodes/aukio@v0.2.2&quot;;
+import puffin from &quot;../..&quot;;
+import platform.aukio;
+import os;
+import std;
+import tasks;
+
+// goose run examples/leaderboard/main.goose [-- PORT]
+//   curl -X POST localhost:8080/replays -H &#x27;content-type: application/json&#x27; -d &#x27;{&quot;player&quot;:&quot;ada&quot;,&quot;score&quot;:120,&quot;replay&quot;:&quot;AAAA&quot;}&#x27;
+//   curl &#x27;localhost:8080/boards/default?limit=5&#x27;
+fn main() {
+    var port = 8080;
+    let a = args();
+    if a.len &gt; 1 { let p, ok = parse_int(a[1]); if ok { port = p; } }
+    let routes = [
+        puffin::with_timeout(puffin::post(&quot;/replays&quot;, &quot;submit&quot;), 2000),
+        puffin::get(&quot;/boards/{name}&quot;, &quot;board&quot;),
+        puffin::get(&quot;/healthz&quot;, &quot;health&quot;),
+        puffin::get(&quot;/readyz&quot;, &quot;readiness&quot;),
+    ];
+    let e = puffin::serve(tasks, layers, routes[..], puffin::Config { port: port as! u16, body_capacity: 65536 });
+    if e != aukio::Err.Ok { print(&quot;listen failed: &quot;, e); return; }
+    aukio::spawn_detached(tasks, stopper { 15000 });
+    ready = true;
+    print(&quot;listening on port &quot;, port);
+    aukio::run(tasks);
+}</code></pre></div>
+  <figure class="output"><figcaption class="command-bar"><span class="terminal-prompt" aria-hidden="true">$</span><code>curl -si -X POST localhost:8080/replays -H 'content-type: application/json' -d '{"player":"ada","score":120,"replay":"AAAA"}'</code><button type="button" class="copy" data-copy aria-label="Copy command" hidden></button></figcaption><pre>HTTP/1.1 201 Created
+content-type: application/json
+content-length: 22
+x-request-id: 2f564c3d95fc3198
+
+{"rank":1,"score":120}</pre></figure>
+  <figure class="output"><figcaption class="command-bar"><span class="terminal-prompt" aria-hidden="true">$</span><code>curl -s 'localhost:8080/boards/default?limit=5'</code><button type="button" class="copy" data-copy aria-label="Copy command" hidden></button></figcaption><pre>{"name":"default","entries":[{"player":"bo","score":150},{"player":"ada","score":120}]}</pre></figure>
+</section>
+<section>
+  <h2 id="deploying">Deploying</h2>
+  <h3 id="proxy">Behind a proxy</h3>
+  <p>Puffin speaks HTTP/1.1 only, with no TLS and no HTTP/2. Put it behind a reverse proxy or load balancer that terminates TLS, and set the proxy's upstream keep-alive below Puffin's <code>idle_timeout_ms</code> so the proxy never reuses a connection Puffin is closing. Puffin does not read <code>X-Forwarded-*</code> headers; read them in a layer if you need the client address.</p>
+  <h3 id="examples-list">The examples</h3>
+  <p>Each example is two files in <code>examples/NAME/</code> and a download here: <a href="../assets/hello-tasks.goose" download>hello</a>, <a href="../assets/json_api-tasks.goose" download>json_api</a>, <a href="../assets/auth-tasks.goose" download>auth</a>, <a href="../assets/timeouts-tasks.goose" download>timeouts</a>, <a href="../assets/shutdown-tasks.goose" download>shutdown</a> and <a href="../assets/leaderboard-tasks.goose" download>leaderboard</a> (the task files; each has a matching <code>-main.goose</code>).</p>
+</section>
+
+  </article>
+</div>
+  </main>
+</body>
+</html>

@@ -1,0 +1,42 @@
+simple: ok Method.Get /a/b [x=1] minor 1 keep-alive true length 0 chunked false
+http 1.0: ok Method.Get / [] minor 0 keep-alive false length 0 chunked false
+http 1.0 keep-alive: ok Method.Get / [] minor 0 keep-alive true length 0 chunked false
+close: ok Method.Get / [] minor 1 keep-alive false length 0 chunked false
+post length: ok Method.Post /x [] minor 1 keep-alive true length 12 chunked false
+chunked: ok Method.Post /x [] minor 1 keep-alive true length 0 chunked true
+incomplete: incomplete
+bare lf: head ParseErr.BadRequest
+bare lf in head: head ParseErr.BadRequest
+space before colon: ParseErr.BadRequest -> 400
+obs-fold: ParseErr.Folding -> 400
+length and chunked: ParseErr.BadLength -> 400
+two lengths: ParseErr.BadLength -> 400
+same lengths twice: ok Method.Post / [] minor 1 keep-alive true length 3 chunked false
+length plus: ParseErr.BadLength -> 400
+length hex: ParseErr.BadLength -> 400
+length negative: ParseErr.BadLength -> 400
+length overflow: ParseErr.BadLength -> 400
+length empty: ParseErr.BadLength -> 400
+te gzip: ParseErr.NotImplemented -> 501
+te unknown: ParseErr.NotImplemented -> 501
+te twice: ParseErr.BadEncoding -> 400
+control char in value: ParseErr.BadRequest -> 400
+nul in value: ParseErr.BadRequest -> 400
+bad header name: ParseErr.BadRequest -> 400
+empty header name: ParseErr.BadRequest -> 400
+lowercase method: ok Method.Other / [] minor 1 keep-alive true length 0 chunked false
+unknown method: ok Method.Other / [] minor 1 keep-alive true length 0 chunked false
+absolute uri: ParseErr.BadRequest -> 400
+no leading slash: ParseErr.BadRequest -> 400
+connect: ParseErr.BadRequest -> 400
+two spaces: ParseErr.BadRequest -> 400
+space in target: ParseErr.BadRequest -> 400
+http 2: ParseErr.BadVersion -> 505
+http 0.9: ParseErr.BadRequest -> 400
+http 1.2: ParseErr.BadVersion -> 505
+long uri: ParseErr.UriTooLong -> 414
+many headers: ParseErr.TooManyHeaders -> 431
+utf8 in path: ParseErr.BadRequest -> 400
+dot segments kept: ok Method.Get /a/../b [] minor 1 keep-alive true length 0 chunked false
+split: 0 scan 20 then 27
+over limit: 0 ParseErr.HeadTooLarge

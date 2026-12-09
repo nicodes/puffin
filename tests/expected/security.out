@@ -1,0 +1,33 @@
+== desynchronisation: one request must never become two
+content-length then chunked: status 400 responses 1 close true open 0
+chunked then content-length: status 400 responses 1 close true open 0
+obfuscated transfer-encoding: status 400 responses 1 close true open 0
+tab before value: status 200 responses 1 close false open 0
+two content-lengths: status 400 responses 1 close true open 0
+comma list of lengths: status 400 responses 1 close true open 0
+chunk size with sign: status 400 responses 1 close true open 0
+chunk size too long: status 400 responses 1 close true open 0
+chunk size overflow: status 400 responses 1 close true open 0
+bare line feed in chunk head: status 400 responses 1 close true open 0
+request line with bare cr: status 400 responses 1 close true open 0
+header with bare cr: status 400 responses 1 close true open 0
+space in header name: status 400 responses 1 close true open 0
+missing host: status 400 responses 1 close true open 0
+two hosts: status 400 responses 1 close true open 0
+pipelined after an error: status 400 responses 1 close true open 0
+== abuse
+nul in path: status 400 responses 1 close true open 0
+encoded nul in path: status 404 responses 1 close false open 0
+raw high bytes in header: status 200 responses 1 close false open 0
+expect something else: status 417 responses 1 close true open 0
+connect method: status 400 responses 1 close true open 0
+trace method: status 405 responses 1 close false open 0
+http 0.9 style: status 400 responses 1 close true open 0
+http 2 preface: status 400 responses 1 close true open 0
+tls client hello: status 0 responses 0 close false open 0
+only crlf: status 400 responses 1 close true open 0
+empty: status 0 responses 0 close false open 0
+one huge header value: status 200 responses 1 close false open 0
+== seeded fuzz: mutated valid requests
+answered 578 closed without a response 22 by class 2xx 80 4xx 491 5xx 7 internal errors 0
+held by the runtime: 0

@@ -1,0 +1,107 @@
+route problems: 0
+== routing and extraction
+health: 200 content-type=text/plain; charset=utf-8 | ok
+head: 200 content-type=text/plain; charset=utf-8
+user: 200 content-type=application/json | {"id":42,"name":"desc","age":3}
+user defaults: 200 content-type=application/json | {"id":7,"name":"asc","age":1}
+percent in path: 200 content-type=application/json | {"id":9,"name":"asc","age":3}
+bad path number: 400 content-type=text/plain; charset=utf-8 | 400 Bad Request: path parameter id is not valid
+
+bad query enum: 400 content-type=text/plain; charset=utf-8 | 400 Bad Request: parameter sort is not valid
+
+unknown route: 200 content-type=text/plain; charset=utf-8 | fallback
+wrong method: 405 content-type=text/plain; charset=utf-8 allow=GET, HEAD, PUT | 405 Method Not Allowed
+
+options: 405 content-type=text/plain; charset=utf-8 allow=GET, HEAD, PUT | 405 Method Not Allowed
+
+header extractor: 200 content-type=application/json | {"x_trace":"abc"}
+bearer ok: 204
+bearer wrong: 403
+bearer missing: 401 content-type=text/plain; charset=utf-8 | 401 Unauthorized: expected Authorization: Bearer <token>
+
+redirect: 303 location=/healthz
+form: 400 content-type=text/plain; charset=utf-8 | 400 Bad Request: parameter q is not valid
+
+== bodies
+json post: 201 content-type=application/json | {"id":1,"name":"ada","age":36}
+json default field: 201 content-type=application/json | {"id":1,"name":"bo","age":18}
+json missing field: 422 content-type=text/plain; charset=utf-8 | 422 Unprocessable Content: the body is not valid JSON of the expected shape
+
+json bad syntax: 422 content-type=text/plain; charset=utf-8 | 422 Unprocessable Content: the body is not valid JSON of the expected shape
+
+json wrong type: 422 content-type=text/plain; charset=utf-8 | 422 Unprocessable Content: the body is not valid JSON of the expected shape
+
+json unknown field: 201 content-type=application/json | {"id":1,"name":"x","age":18}
+json wrong media type: 415 content-type=text/plain; charset=utf-8 | 415 Unsupported Media Type: expected Content-Type: application/json
+
+path and body: 200 content-type=application/json | {"id":5,"name":"","age":61}
+raw body: 200 content-type=application/json | {"id":5,"name":"raw","age":0}
+chunked body: 200 content-type=application/json | {"id":11,"name":"raw","age":0}
+bad chunk size: 400 content-type=text/plain; charset=utf-8 close | 400 Bad Request
+
+chunk missing crlf: 400 content-type=text/plain; charset=utf-8 close | 400 Bad Request
+
+smuggling: 400 content-type=text/plain; charset=utf-8 close | 400 Bad Request
+
+body too large: 413 content-type=text/plain; charset=utf-8 close | 413 Content Too Large
+
+truncated body: 0
+== keep-alive, pipelining, Expect
+pipelined responses: 3 closed by server: true
+keep-alive: second request on the same connection answered: true open: 1
+open after client closed: 0
+after head: HTTP/1.1 100 Continue
+
+
+after body: 200 {"id":5,"name":"raw","age":0}
+expect with a body that is too large: 413 close=true
+== timeouts on the virtual clock
+idle 59999 ms: bytes 0
+idle 60000 ms: bytes 0 closed true
+slow head at 10000 ms: 408 close=true
+slow body 29999 ms: false
+slow body 30000 ms: 408 close=true
+handler at 99 ms: bytes 0
+handler at 100 ms: 503 503 Service Unavailable: the request timed out
+ cleaned 1
+default timeout, 4999 ms: bytes 0
+default timeout, 5000 ms: 200 slow done
+open at the end: 0
+== CORS and request ids
+preflight: 204 access-control-allow-origin=https://app.example
+preflight, other origin: 405 content-type=text/plain; charset=utf-8 allow=POST | 405 Method Not Allowed
+
+simple request with origin: 200 content-type=text/plain; charset=utf-8 access-control-allow-origin=https://app.example | ok
+error keeps the id: 200 content-type=text/plain; charset=utf-8 | fallback
+== graceful shutdown, with the accept loop and a listener
+listen: Err.Ok
+open before: 2
+idle closed: true open: 1
+in flight finished: 200 slow done close=true
+drained: true open: 0
+listen: Err.Ok
+before the deadline: open 1
+after the deadline: open 0 handler cancelled 1 drained true
+bytes received: 0 closed true
+== accepting: the connection limit and file-descriptor exhaustion
+listen: Err.Ok
+open with a limit of 2: 2
+third connection served after a slot freed: 200 open 2
+drained: true
+== limits
+head over the read buffer: 431 content-type=text/plain; charset=utf-8 close | 431 Request Header Fields Too Large
+
+too many headers: 431 content-type=text/plain; charset=utf-8 close | 431 Request Header Fields Too Large
+
+uri too long: 414 content-type=text/plain; charset=utf-8 close | 414 URI Too Long
+
+body over the capacity: 413 content-type=text/plain; charset=utf-8 close | 413 Content Too Large
+
+chunked body over the capacity: 413 content-type=text/plain; charset=utf-8 close | 413 Content Too Large
+
+max_requests 2: responses 2 closed true
+== seeded faults
+seed 10: 20 of 20 requests answered correctly under short and spurious I/O
+seed 11: 20 of 20 requests answered correctly under short and spurious I/O
+seed 12: 20 of 20 requests answered correctly under short and spurious I/O
+served 20 open 0
