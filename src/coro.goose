@@ -110,7 +110,9 @@ coro fn puffin_read_body(si: i64) -> i64 yield aukio::Waits resume aukio::Event 
     let have = s.rlen - head;
     if chunked {
         // everything already read behind the head is raw chunk data
-        for i in have { blk[i] = puffin::detail_rbuf(si)[head + i]; }
+        // The read buffer is fetched once: looking it up inside the loop costs a slot lookup and a slice per byte.
+        let rb = puffin::detail_rbuf(si);
+        for i in have { blk[i] = rb[head + i]; }
         s.body_raw = have;
         s.body_dpos = 0;
         s.body_len = 0;
@@ -142,7 +144,8 @@ coro fn puffin_read_body(si: i64) -> i64 yield aukio::Waits resume aukio::Event 
     // a Content-Length body that does not fit behind the head: copy what is buffered, read the rest straight into the block
     var got = have;
     if got > cl { got = cl; }
-    for i in got { blk[i] = puffin::detail_rbuf(si)[head + i]; }
+    let rb = puffin::detail_rbuf(si);
+    for i in got { blk[i] = rb[head + i]; }
     s.consumed = head + got;
     while got < cl {
         let t = aukio_timeout(puffin_ms_until(deadline, aukio::now()), aukio_read { s.stream, blk[got..cl] });
