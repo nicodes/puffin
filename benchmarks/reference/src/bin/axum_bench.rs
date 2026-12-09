@@ -1,4 +1,4 @@
-// An axum server with the routes of bench/server (Puffin), on Tokio's current-thread runtime like one Aukio task table:
+// An axum server with the routes of benchmarks/server (Puffin), on Tokio's current-thread runtime like one Aukio task table:
 // plaintext, a small JSON route with a query, a 16-item JSON page, a two-parameter path, a three-field query, a body
 // upload that reports its length, and 64 literal routes with a parameter.
 use axum::{body::Bytes, extract::{Path, Query}, routing::{get, post}, Json, Router};
@@ -38,6 +38,8 @@ async fn search(Query(q): Query<Search>) -> Json<SearchOut> {
 }
 async fn upload(body: Bytes) -> Json<Len> { Json(Len { len: body.len() as i64 }) }
 async fn item(Path(id): Path<i64>) -> Json<One> { Json(One { id }) }
+// A response body of `kb` KiB (the write path with a large body).
+async fn blob(Path(kb): Path<usize>) -> Bytes { Bytes::from(vec![b'x'; kb * 1024]) }
 
 fn main() {
     let port: u16 = std::env::args().nth(1).and_then(|p| p.parse().ok()).unwrap_or(8080);
@@ -49,7 +51,11 @@ fn main() {
             .route("/page", get(page))
             .route("/users/{id}/posts/{post}", get(user))
             .route("/search", get(search))
-            .route("/upload", post(upload));
+            .route("/upload", post(upload))
+            .route("/blob/{kb}", get(blob));
+        for n in 0..500 {
+            app = app.route(&format!("/many/s{n}/{{id}}"), get(item));
+        }
         for n in 0..64 {
             app = app.route(&format!("/api/v1/resource{n}/{{id}}"), get(item));
         }

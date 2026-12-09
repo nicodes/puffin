@@ -67,5 +67,5 @@ description = "Request smuggling, protocol abuse and a seeded fuzz of mutated re
 run = "python tools/run_tests.py security"
 
 [tasks.bench]
-description = "Measure requests per second, latency and idle-connection memory against an axum reference server (needs a C compiler and Rust)"
-run = "python tools/bench.py"
+description = "Run the benchmarks against axum (Linux; needs a C compiler and Rust; never part of test). `mise run bench -- http` runs one: hello or http"
+run = "python benchmarks/run.py"

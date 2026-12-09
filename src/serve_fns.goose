@@ -86,10 +86,12 @@ fn detail_compose(si: i64, w: Writer&) {
     }
     var close = w.close || !s.req.keep_alive || detail_draining || detail_cfg.close_after_response || s.unread_body;
     if detail_cfg.max_requests > 0 && s.requests + 1 >= detail_cfg.max_requests { close = true; }
-    if s.age_deadline > 0 && aukio::now() >= s.age_deadline { close = true; }
+    if s.age_deadline > 0 && aukio::now_coarse() >= s.age_deadline { close = true; }
     s.close = close;
     s.status = w.status;
-    var head: u8[>..] = [];
+    // The head is built in a global array that keeps its capacity, so a response allocates nothing.
+    let head .= detail_head;
+    head.clear();
     format(head, "HTTP/1.1 ", w.status, " ", detail_reason(w.status), "\r\n");
     let bodyful = detail_has_body(w.status);
     let blen = w.len;
@@ -108,7 +110,7 @@ fn detail_compose(si: i64, w: Writer&) {
         w.len = 0;
     }
     let start = w.room - head.len;
-    for i in head.len { w.buf[start + i] = head[i]; }
+    aukio::copy_bytes(w.buf[start..start + head.len], head[..]);
     s.wstart = start;
     if bodyful && !w.head_only {
         s.wlen = head.len + w.len;
@@ -117,7 +119,8 @@ fn detail_compose(si: i64, w: Writer&) {
     }
 }
 
-var detail_w: Writer = Writer { buf: detail_nobuf[..] };
+var detail_w:    Writer     = Writer { buf: detail_nobuf[..] };
+var detail_head: u8[..1536] = "";
 
 // Runs the layers' `after` hooks, bottom to top, then composes the response.
 fn detail_after_all<LL>(layers: LL&, si: i64, r: Req&, w: Writer&) {
@@ -393,11 +396,11 @@ fn detail_request_done(si: i64) {
         // a chunked body: the next request's bytes (if any) sit in the body block
         keep = s.left_len;
         let blk = detail_bblock(s.bblock);
-        for i in keep { rb[i] = blk[s.left_off + i]; }
+        aukio::copy_bytes(rb[..keep], blk[s.left_off..s.left_off + keep]);
     } else {
         keep = s.rlen - s.consumed;
         if keep < 0 { keep = 0; }
-        for i in keep { rb[i] = rb[s.consumed + i]; }
+        aukio::copy_bytes(rb[..keep], rb[s.consumed..s.consumed + keep]);
     }
     detail_slot_clear_request(si);
     s.rlen = keep;
@@ -419,6 +422,6 @@ fn detail_request_done(si: i64) {
     s.unread_body = false;
     s.req.body = "";
     detail_served += 1;
-    if keep > 0 { s.head_started_ns = aukio::now(); }
+    if keep > 0 { s.head_started_ns = aukio::now_coarse(); }
     detail_rblock_trim(si);
 }

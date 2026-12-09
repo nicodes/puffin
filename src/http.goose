@@ -1,3 +1,4 @@
+import aukio;
 import src.types;
 namespace puffin;
 
@@ -65,20 +66,18 @@ fn detail_span(b: const u8[:], s: Span) -> const u8[:] {
 // when more bytes are needed, and sets `err` for a bare line feed or a head over `max_head` bytes.
 fn detail_find_head_end(b: const u8[:], scan: i64&, max_head: i64, err: ParseErr&) -> i64 {
     var i = scan;
-    while i < b.len {
-        if b[i] == '\n' {
-            if i == 0 || b[i - 1] != '\r' { err = ParseErr.BadRequest; return 0; }
-            if i >= 3 && b[i - 2] == '\n' && b[i - 3] == '\r' {
-                if i + 1 > max_head { err = ParseErr.HeadTooLarge; return 0; }
-                scan = i + 1;
-                return i + 1;
-            }
+    // Jump from line feed to line feed with memchr: the head's only structure is its lines.
+    loop {
+        let nl = aukio::find_byte(b, i, '\n');
+        if nl < 0 { break; }
+        if nl == 0 || b[nl - 1] != '\r' { err = ParseErr.BadRequest; return 0; }
+        if nl >= 3 && b[nl - 2] == '\n' && b[nl - 3] == '\r' {
+            if nl + 1 > max_head { err = ParseErr.HeadTooLarge; return 0; }
+            scan = nl + 1;
+            return nl + 1;
         }
-        if i + 1 >= max_head && i + 1 > 3 {
-            // max_head bytes and no end yet
-            if i + 1 == max_head { err = ParseErr.HeadTooLarge; return 0; }
-        }
-        i += 1;
+        if nl + 1 >= max_head { err = ParseErr.HeadTooLarge; return 0; }
+        i = nl + 1;
     }
     scan = b.len;
     if b.len >= max_head { err = ParseErr.HeadTooLarge; }

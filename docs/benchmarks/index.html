@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="An HTTP/1.1 server framework for Goose: typed routes and extractors, JSON, timeouts and graceful shutdown, tested on a simulated network.">
+  <meta name="theme-color" content="#101419">
+  <meta property="og:title" content="Benchmarks · Puffin">
+  <meta property="og:description" content="An HTTP/1.1 server framework for Goose: typed routes and extractors, JSON, timeouts and graceful shutdown, tested on a simulated network.">
+
+  <title>Benchmarks · Puffin</title>
+  <link rel="canonical" href="https://nicodes.github.io/puffin/benchmarks/">
+
+  <link rel="stylesheet" href="../assets/site.css">
+  <script src="../assets/site.js" defer></script>
+
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a class="brand" href="../" aria-label="Puffin home"><span class="brand-icon" aria-hidden="true">P</span>Puffin</a>
+      <nav class="navigation" aria-label="Main navigation"><a href="../start/">Quickstart</a><a href="../guide/">Guides</a><a href="../api/">API</a><a href="../benchmarks/" aria-current="page">Benchmarks</a><a href="../commands/">Commands</a><a href="https://github.com/nicodes/puffin">GitHub</a></nav>
+    </div>
+  </header>
+  <main id="main">
+<div class="docs-layout wrap">
+  <aside class="on-page">
+    <nav aria-label="On this page">
+      <a href="#method">Methodology</a>
+      <a href="#rerun">How to rerun</a>
+      <a href="#http">HTTP workloads</a>
+      <a href="#verdict">Where Puffin is ahead, level or behind</a>
+    </nav>
+  </aside>
+  <article class="article">
+    <h1 class="visually-hidden">Benchmarks</h1>
+<style>
+/* Aukio site-local styles. The shared theme files stay untouched. */
+.article table { width: 100%; border-collapse: collapse; margin: 1.1rem 0; font-size: .94rem; }
+.article th, .article td { text-align: left; vertical-align: top; padding: .6rem .75rem; border-bottom: 1px solid var(--line); }
+.article th { color: var(--text); background: var(--raised); font-weight: 650; }
+.article td { color: var(--muted); background: var(--panel); }
+.article td code, .article th code, .article li code, .article dd code, .article dt code {
+  color: var(--text); background: var(--raised); border-radius: .2em; padding: .1em .25em; font-size: .92em;
+}
+.article .table-scroll { overflow-x: auto; }
+.article ul, .article ol { color: var(--muted); max-width: 75ch; padding-left: 1.3rem; }
+.article li + li { margin-top: .35rem; }
+.article h3 { margin-top: 1.8rem; margin-bottom: .75rem; font-size: clamp(1.3rem, 2vw, 1.65rem); letter-spacing: -.025em; }
+.article section > h3:first-of-type { margin-top: 1.4rem; }
+.article dl { max-width: 75ch; }
+.article dt { margin-top: .85rem; color: var(--text); font-weight: 650; }
+.article dd { margin: .2rem 0 0; color: var(--muted); }
+.article .api-map { max-width: none; }
+.article .api-map dt { margin-top: 0; }
+.article .api-map dd a { color: inherit; }
+.api-entry { margin: 1rem 0; border: 1px solid var(--line); border-radius: .65rem; background: var(--panel); overflow: hidden; scroll-margin-top: 6rem; }
+.api-entry:target { border-color: var(--mint); }
+.api-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .7rem; padding: .55rem .9rem; background: var(--raised); font: 650 .95rem/1.4 var(--mono); }
+.api-head a:not(.api-source) { color: var(--text); text-decoration: none; }
+.api-kind { color: var(--lavender); font-weight: 500; }
+.api-source { margin-left: auto; font-weight: 400; font-size: .8rem; color: var(--muted); }
+.api-entry pre { overflow-x: auto; padding: .8rem .9rem; font: .88rem/1.6 var(--mono); border-bottom: 1px solid var(--line); }
+.api-entry p { padding: .75rem .9rem; max-width: none; }
+.sound-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .8rem; margin: 1.1rem 0; }
+.sound { padding: .8rem .9rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--panel); }
+.sound strong { display: block; color: var(--text); margin-bottom: .1rem; }
+.sound span { display: block; color: var(--muted); font-size: .88rem; margin-bottom: .55rem; }
+.sound audio { width: 100%; height: 2.4rem; }
+.home-body { padding-block: 1rem 4rem; }
+.home-body > section + section { margin-top: 3rem; padding-top: 2.4rem; border-top: 1px solid var(--line); }
+.home-body h2 { margin-bottom: .9rem; font-size: clamp(1.7rem, 3vw, 2.28rem); letter-spacing: -.044em; }
+.home-body p { max-width: 75ch; color: var(--muted); }
+.home-body p + p { margin-top: .85rem; }
+.home-body p code, .home-body dd code { color: var(--text); background: var(--raised); border-radius: .2em; padding: .1em .25em; font-size: .92em; }
+</style>
+<section>
+  <h2 id="method">Methodology</h2>
+  <p>Every number on this page comes from <code>mise run bench</code>, which writes <code>benchmarks/results/&lt;date&gt;-v&lt;version&gt;.json</code> in the repository (machine, operating system, kernel, compilers, reference versions, commit, pinning, raw runs, medians). This page is generated from the newest of those files.</p>
+  <div class="table-scroll"><table><tbody><tr><th scope="row">Date</th><td>2026-12-09</td></tr><tr><th scope="row">Measured release</th><td>Puffin v0.3.0 (commit 3001243e68)</td></tr><tr><th scope="row">Machine</th><td>x86_64</td></tr><tr><th scope="row">Operating system</th><td>Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43 (kernel 6.18.58.1-microsoft-standard-WSL2)</td></tr><tr><th scope="row">Pinning</th><td><code>taskset: server on core 0, load generator on cores 1-4 (CPUs 0-9 reserved for the run)</code></td></tr><tr><th scope="row">Compilers</th><td>cargo 1.94.0 (85eff7c80 2026-01-15); clang version 20.1.2 (https://github.com/ziglang/zig-bootstrap 7ef74e656cf8ddbd6bf891a8475892aa1afa6891)</td></tr><tr><th scope="row">Build flags</th><td>Goose C through `cc -target x86_64-linux-gnu -mcpu=x86_64`; Rust RUSTFLAGS=&#x27;&#x27;</td></tr><tr><th scope="row">Reference</th><td>axum name = &quot;axum&quot; version = &quot;0.8.9&quot;</td></tr></tbody></table></div><p>Source file: <code>benchmarks/results/2026-12-09-v0.3.0.json</code>.</p>
+  <p>Rules of the comparison: both sides compile for the generic x86-64 target (Goose's generated C with <code>-march=x86-64</code>, spelled <code>-mcpu=x86_64</code> by the Zig C compiler; Rust at its default target). The reference is axum 0.8 on Tokio's current-thread runtime, serving the same routes (<code>benchmarks/reference</code>, Rust, locked by <code>Cargo.lock</code>, development only). An independent load generator (also in <code>benchmarks/reference</code>) drives 32 closed-loop keep-alive connections for three seconds per run, with a warm-up; the server and the load generator are pinned to different cores; the servers run interleaved inside every round; each cell is the median of five runs. The Puffin v0.2.0 column is that release's server built from its own tag with the same flags and measured in the same rounds, so it shows what this release changed. The machine is a laptop-class CPU under WSL2, where a system call costs about four microseconds: a server that makes fewer calls per request gains more here than it would on bare metal.</p>
+  <h2 id="rerun">How to rerun</h2>
+  <p>On Linux, with Cargo and a C compiler, from a checkout: <code>mise run bench</code> runs the hello server and the HTTP suite and writes the results file; <code>mise run bench -- http</code> (or <code>hello</code>) runs one. It is never part of <code>mise run test</code>. Choose the cores with <code>PUFFIN_BENCH_SERVER_CORE</code> and <code>PUFFIN_BENCH_LOAD_CORES</code>. Never run it on a shared runner, and compare rows of one table only.</p>
+</section>
+<section>
+  <h2 id="http">HTTP workloads</h2>
+  <p>Requests per second (higher is better), p99 latency in microseconds and server CPU time per request in microseconds, as the median of five runs. The workloads: plaintext, JSON, a 16-item JSON page, path and query extraction, routing among 64 routes (first and last) and among 500 sibling routes under one prefix, a new connection per request, request bodies of 1, 16 and 256 KiB, response bodies of 4, 16 and 256 KiB, requests with 16 and 32 headers, pipelines of 4 and 16 requests (counted in requests), and fixed-rate runs (the p99 of the 30,000 requests per second row is a queue building on the one core, not a typical latency).</p>
+  <div class="table-scroll"><table><thead><tr><th>Workload</th><th>Puffin v0.2.0 req/s</th><th>p99 us</th><th>CPU us/req</th><th>Puffin (this release) req/s</th><th>p99 us</th><th>CPU us/req</th><th>axum req/s</th><th>p99 us</th><th>CPU us/req</th></tr></thead><tbody><tr><td>plaintext</td><td>172,578</td><td>308</td><td>6.7</td><td>180,756</td><td>297</td><td>6.4</td><td>152,363</td><td>340</td><td>7.6</td></tr><tr><td>json</td><td>167,665</td><td>304</td><td>6.9</td><td>175,580</td><td>301</td><td>6.6</td><td>136,356</td><td>389</td><td>8.5</td></tr><tr><td>json_page</td><td>151,299</td><td>327</td><td>7.7</td><td>164,544</td><td>319</td><td>7.0</td><td>93,116</td><td>658</td><td>12.5</td></tr><tr><td>path</td><td>166,377</td><td>303</td><td>7.0</td><td>176,126</td><td>296</td><td>6.6</td><td>133,679</td><td>402</td><td>8.7</td></tr><tr><td>query</td><td>163,007</td><td>308</td><td>7.1</td><td>171,466</td><td>298</td><td>6.8</td><td>123,673</td><td>446</td><td>9.4</td></tr><tr><td>route_first</td><td>165,942</td><td>303</td><td>7.0</td><td>176,033</td><td>295</td><td>6.6</td><td>137,192</td><td>387</td><td>8.5</td></tr><tr><td>route_last</td><td>169,345</td><td>347</td><td>6.8</td><td>176,612</td><td>330</td><td>6.5</td><td>136,324</td><td>416</td><td>8.5</td></tr><tr><td>newconn</td><td>54,589</td><td>1,009</td><td>20.9</td><td>55,059</td><td>1,017</td><td>20.7</td><td>8,747</td><td>5,896</td><td>133.0</td></tr><tr><td>body_1k</td><td>108,692</td><td>417</td><td>10.6</td><td>120,148</td><td>395</td><td>9.7</td><td>124,070</td><td>393</td><td>9.4</td></tr><tr><td>body_16k</td><td>97,885</td><td>466</td><td>12.0</td><td>97,843</td><td>471</td><td>11.9</td><td>111,744</td><td>450</td><td>10.4</td></tr><tr><td>body_256k</td><td>41,721</td><td>1,734</td><td>27.8</td><td>48,236</td><td>1,259</td><td>24.2</td><td>29,131</td><td>1,713</td><td>40.0</td></tr><tr><td>many_first</td><td>137,629</td><td>358</td><td>8.5</td><td>176,013</td><td>326</td><td>6.6</td><td>140,640</td><td>416</td><td>8.3</td></tr><tr><td>many_last</td><td>171,418</td><td>318</td><td>6.8</td><td>176,051</td><td>317</td><td>6.6</td><td>136,609</td><td>485</td><td>8.5</td></tr><tr><td>blob_4k</td><td>114,840</td><td>471</td><td>10.1</td><td>153,160</td><td>427</td><td>7.6</td><td>123,234</td><td>625</td><td>9.4</td></tr><tr><td>blob_16k</td><td>47,920</td><td>994</td><td>24.3</td><td>134,850</td><td>375</td><td>8.6</td><td>108,424</td><td>561</td><td>10.7</td></tr><tr><td>blob_256k</td><td>4,483</td><td>9,158</td><td>259.5</td><td>13,048</td><td>4,257</td><td>84.6</td><td>15,028</td><td>3,863</td><td>77.2</td></tr><tr><td>headers_16</td><td>98,737</td><td>641</td><td>11.7</td><td>95,769</td><td>2,821</td><td>10.1</td><td>60,971</td><td>4,939</td><td>15.1</td></tr><tr><td>headers_32</td><td>103,252</td><td>533</td><td>11.3</td><td>122,494</td><td>480</td><td>9.5</td><td>71,737</td><td>1,411</td><td>16.2</td></tr><tr><td>pipeline_4</td><td>159,688</td><td>2,110</td><td>7.3</td><td>165,380</td><td>1,841</td><td>7.0</td><td>2,900</td><td>47,558</td><td>18.4</td></tr><tr><td>pipeline_16</td><td>129,696</td><td>9,160</td><td>9.0</td><td>134,640</td><td>8,953</td><td>8.6</td><td>11,440</td><td>48,408</td><td>8.1</td></tr><tr><td>rate_10k</td><td>10,000</td><td>615</td><td>69.0</td><td>10,000</td><td>565</td><td>68.0</td><td>10,000</td><td>742</td><td>80.7</td></tr><tr><td>rate_20k</td><td>20,000</td><td>3,447</td><td>52.5</td><td>20,000</td><td>2,980</td><td>52.3</td><td>20,000</td><td>57,443</td><td>57.5</td></tr><tr><td>rate_30k</td><td>30,000</td><td>419,439</td><td>42.9</td><td>30,000</td><td>389,445</td><td>42.9</td><td>30,000</td><td>1,488,218</td><td>55.0</td></tr></tbody></table></div>
+</section>
+<section>
+  <h2 id="verdict">Where Puffin is ahead, level or behind</h2>
+  <p>Read after reading the reference sources (hyper's HTTP/1 connection and dispatcher, axum's router on matchit, Tokio's driver) rather than only the numbers.</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Metric</th><th>Verdict</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>Plaintext, JSON, path and query extraction, routing among 64 routes</td><td>Ahead, about 15 to 30 percent in requests per second, 10 to 25 percent less CPU</td><td>One <code>recvfrom</code> and one <code>sendto</code> per request in both; the user-space part is what differs. Puffin parses into a pooled read block and writes the head and body into one pooled block, with no per-request allocation. hyper allocates headers and bodies and runs the request through several service layers.</td></tr>
+      <tr><td>Routing among 500 siblings</td><td>Ahead of axum, and level between first and last sibling (v0.2.0 was 20 percent slower at the first)</td><td>The v0.2.0 router scanned siblings linearly (the first sibling was 137,000 requests per second against 171,000 for the last). Nodes with more than six literal children now use a hash table. The benchmark is lookup-bound only a little, since the system calls dominate.</td></tr>
+      <tr><td>New connection per request</td><td>Ahead, about 6 times</td><td>A connection is a slot in a table and a pooled block; axum on Tokio allocates a task and I/O registration per connection, and the reference's accept path pays more system calls per connection.</td></tr>
+      <tr><td>Request bodies of 1 KiB and 16 KiB</td><td>Behind, 3 and 12 percent</td><td>Puffin reads with an 8 KiB buffer, so a 16 KiB body needs a second read and a copy into the body block; hyper reads straight into a growing buffer. The read buffer default was not changed in this pass (it trades memory per connection for fewer reads), so this gap remains.</td></tr>
+      <tr><td>Request body of 256 KiB</td><td>Ahead, about 65 percent</td><td>The body is copied once with <code>memmove</code> into the pooled body block; the reference collects it from a stream of chunks. The kernel copy dominates both.</td></tr>
+      <tr><td>Response bodies of 4 and 16 KiB</td><td>Ahead (24 and 24 percent), and 2.8 times faster than Puffin v0.2.0 at 16 KiB</td><td>The body is copied with one <code>memmove</code> instead of a byte loop (about ten instructions per byte before).</td></tr>
+      <tr><td>Response body of 256 KiB</td><td>Behind, about 13 percent (3 times faster than v0.2.0)</td><td>The response is copied into the write block and sent in pieces when it exceeds the block, which most likely costs more system calls and a copy that hyper's vectored write avoids (not isolated in this pass).</td></tr>
+      <tr><td>Requests with 16 and 32 headers</td><td>Ahead of axum, about 1.6 to 1.7 times; header parsing costs about 640 instructions per header</td><td>The parser is a byte loop per header, so it is the largest remaining user-space cost of a request. A byte-search for line ends (<code>memchr</code>) took the head scan from about 17,800 to 3,000 instructions for 32 headers; the per-header parse itself is unchanged and is where the remaining time goes.</td></tr>
+      <tr><td>Pipelined requests</td><td>Ahead by a wide margin (axum is stalled at about 700 exchanges a second)</td><td>Puffin answers pipelined requests as it parses them. The axum number is far below its own non-pipelined rate and the cause was not isolated (hyper's handling of pipelined responses is the first suspect), so this row says more about that interaction than about throughput in general, and few clients pipeline.</td></tr>
+      <tr><td>Latency at fixed rates</td><td>Ahead at 10,000 and 20,000 requests per second</td><td>Both servers run on one core; below saturation the p99 is the scheduling noise of the machine plus the service time.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Not measured: TLS and HTTP/2 (Puffin has neither), multi-threaded Tokio, macOS and Windows, and the accept rate under thousands of simultaneous connects.</p>
+</section>
+
+  </article>
+</div>
+  </main>
+</body>
+</html>

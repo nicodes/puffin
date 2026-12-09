@@ -20,7 +20,7 @@
   <header class="masthead">
     <div class="wrap masthead-inner">
       <a class="brand" href="../" aria-label="Puffin home"><span class="brand-icon" aria-hidden="true">P</span>Puffin</a>
-      <nav class="navigation" aria-label="Main navigation"><a href="../start/">Quickstart</a><a href="../guide/" aria-current="page">Guides</a><a href="../api/">API</a><a href="../commands/">Commands</a><a href="https://github.com/nicodes/puffin">GitHub</a></nav>
+      <nav class="navigation" aria-label="Main navigation"><a href="../start/">Quickstart</a><a href="../guide/" aria-current="page">Guides</a><a href="../api/">API</a><a href="../benchmarks/">Benchmarks</a><a href="../commands/">Commands</a><a href="https://github.com/nicodes/puffin">GitHub</a></nav>
     </div>
   </header>
   <main id="main">
@@ -98,7 +98,7 @@
   <h3 id="serve">Serving</h3>
   <p><code>puffin::serve(tasks, layers, routes[..], puffin::Config { port: 8080 })</code> checks the routes, listens and starts the accept loop; it returns <code>aukio::Err.Ok</code> or the error of the listen (<code>aukio::Err.AddrInUse</code>, for example). Run the tasks with <code>aukio::run(tasks)</code>. <code>puffin::setup</code> does everything except listening, for tests that attach their own streams. <code>puffin::local_addr()</code> tells you the port after listening on port 0.</p>
   <p><code>puffin::Config</code> holds every limit and timeout and every field has a safe default. They are explained below, under <a href="#limits">limits</a> and <a href="#timeouts">timeouts</a>.</p>
-  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>hello-main.goose</strong><button type="button" class="copy" data-copy aria-label="Copy hello-main.goose" hidden></button></div><pre tabindex="0"><code>import aukio from &quot;github.com/nicodes/aukio@v0.3.0&quot;;
+  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>hello-main.goose</strong><button type="button" class="copy" data-copy aria-label="Copy hello-main.goose" hidden></button></div><pre tabindex="0"><code>import aukio from &quot;github.com/nicodes/aukio@v0.4.0&quot;;
 import puffin from &quot;../..&quot;;
 import platform.aukio;
 import os;
@@ -428,7 +428,7 @@ root struct Tasks {
     stopper:   aukio::Cell&lt;stopper&gt;[&gt;..]                      = [],
 }
 var tasks: Tasks = Tasks { .. };</code></pre></div>
-  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>leaderboard-main.goose</strong><button type="button" class="copy" data-copy aria-label="Copy leaderboard-main.goose" hidden></button></div><pre tabindex="0"><code>import aukio from &quot;github.com/nicodes/aukio@v0.3.0&quot;;
+  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>leaderboard-main.goose</strong><button type="button" class="copy" data-copy aria-label="Copy leaderboard-main.goose" hidden></button></div><pre tabindex="0"><code>import aukio from &quot;github.com/nicodes/aukio@v0.4.0&quot;;
 import puffin from &quot;../..&quot;;
 import platform.aukio;
 import os;
@@ -468,25 +468,7 @@ x-request-id: 2f564c3d95fc3198
   <h3 id="proxy">Behind a proxy</h3>
   <p>Puffin speaks HTTP/1.1 only, with no TLS and no HTTP/2. Put it behind a reverse proxy or load balancer that terminates TLS, and set the proxy's upstream keep-alive below Puffin's <code>idle_timeout_ms</code> so the proxy never reuses a connection Puffin is closing. Puffin does not read <code>X-Forwarded-*</code> headers; read them in a layer if you need the client address.</p>
   <h3 id="performance">Performance</h3>
-  <p>These are measurements, not guarantees. <code>python tools/bench_http.py</code> (needs a C compiler, Cargo and Linux) builds a Puffin server and an axum 0.8 server with the same routes, and drives each with an independent HTTP/1.1 load generator: 32 keep-alive connections, the server pinned to one core and the generator to others, 3 s runs after a warm-up, the servers interleaved inside each round, medians of five rounds. The numbers below are December 9, 2026, on Linux under WSL2 on a machine shared with other jobs, with axum on Tokio's current-thread runtime; rates drift from session to session, so compare rows of one table only. Each row pair was measured in the same run.</p>
-  <div class="table-scroll"><table>
-    <thead><tr><th>Workload</th><th>Server</th><th>Requests per second</th><th>p99</th><th>CPU per request</th></tr></thead>
-    <tbody>
-      <tr><td>plaintext</td><td>Puffin</td><td>87,653</td><td>1,106 us</td><td>11.7 us</td></tr>
-      <tr><td></td><td>axum</td><td>72,613</td><td>1,381 us</td><td>14.4 us</td></tr>
-      <tr><td>JSON, 16 items</td><td>Puffin</td><td>89,258</td><td>895 us</td><td>12.7 us</td></tr>
-      <tr><td></td><td>axum</td><td>62,031</td><td>1,560 us</td><td>18.6 us</td></tr>
-      <tr><td>route, last of 64</td><td>Puffin</td><td>107,096</td><td>728 us</td><td>10.4 us</td></tr>
-      <tr><td></td><td>axum</td><td>88,018</td><td>1,097 us</td><td>13.0 us</td></tr>
-      <tr><td>new connection per request</td><td>Puffin</td><td>27,292</td><td>2,938 us</td><td>37.5 us</td></tr>
-      <tr><td></td><td>axum</td><td>21,978</td><td>2,949 us</td><td>51.6 us</td></tr>
-      <tr><td>POST, 16 KiB body</td><td>Puffin</td><td>75,754</td><td>892 us</td><td>15.0 us</td></tr>
-      <tr><td></td><td>axum</td><td>75,560</td><td>914 us</td><td>15.2 us</td></tr>
-      <tr><td>POST, 256 KiB body</td><td>Puffin</td><td>34,787</td><td>2,222 us</td><td>32.0 us</td></tr>
-      <tr><td></td><td>axum</td><td>19,760</td><td>2,635 us</td><td>58.9 us</td></tr>
-    </tbody>
-  </table></div>
-  <p>At a fixed 30,000 requests per second, Puffin's p50 and p99 were 231 us and 679 us, axum's 284 us and a p99 that reached 5.8 ms. An idle keep-alive connection costs Puffin about 3.9 KB (3,850 bytes at a thousand connections, 3,854 at ten thousand); a connection holds no read buffer while it waits for a request, and takes one from a pool when bytes arrive. axum on the same machine, on a fresh server, costs 42 KB. Lower <code>Config.read_buffer</code> or <code>Config.max_connections</code> to trade throughput for memory.</p>
+  <p>The measured comparison with axum, how it was taken and how to rerun it (<code>mise run bench</code>) are on the <a href="../benchmarks/">Benchmarks</a> page. They are measurements, not guarantees: compare rows of one table only.</p>
   <h3 id="examples-list">The examples</h3>
   <p>Each example is two files in <code>examples/NAME/</code> and a download here: <a href="../assets/hello-tasks.goose" download>hello</a>, <a href="../assets/json_api-tasks.goose" download>json_api</a>, <a href="../assets/auth-tasks.goose" download>auth</a>, <a href="../assets/timeouts-tasks.goose" download>timeouts</a>, <a href="../assets/shutdown-tasks.goose" download>shutdown</a> and <a href="../assets/leaderboard-tasks.goose" download>leaderboard</a> (the task files; each has a matching <code>-main.goose</code>).</p>
 </section>

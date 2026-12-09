@@ -20,7 +20,7 @@ COROUTINE = re.compile(r"^coro\s+fn\s+(\w+)\s*(<)?\s*\(", re.MULTILINE)
 ANCHOR = re.compile(r"^var\s+(\w+)\s*:\s*(\w+)\[\.\.1\]\s*=\s*\[\];", re.MULTILINE)
 FOREIGN_SOURCE = {".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".m", ".mm", ".rs", ".zig", ".s", ".asm"}
 # Development-only comparison programs, outside the package.
-DEVELOPMENT = Path("bench/reference")
+DEVELOPMENT = Path("benchmarks/reference")
 
 
 def package_files():

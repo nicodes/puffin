@@ -62,6 +62,16 @@ coro fn item(input: OneIn) -> puffin::Json<One> yield aukio::Waits resume aukio:
     return puffin::Json<One> { One { input.path.value.id } };
 }
 
+struct Kb { kb: i64 }
+struct BlobIn { path: puffin::Path<Kb> }
+var blob_bytes: u8[524288] = [120; 524288];
+
+coro fn blob(input: BlobIn) -> puffin::Text yield aukio::Waits resume aukio::Event {
+    var n = input.path.value.kb * 1024;
+    if n > 524288 { n = 524288; }
+    return puffin::text(blob_bytes[..n]);
+}
+
 var layers = puffin::NoLayers {};
 
 root struct Tasks {
@@ -74,5 +84,6 @@ root struct Tasks {
     search: aukio::Cell<search>[>..]                                 = [],
     upload: aukio::Cell<upload>[>..]                                 = [],
     item:   aukio::Cell<item>[>..]                                   = [],
+    blob:   aukio::Cell<blob>[>..]                                   = [],
 }
 var tasks: Tasks = Tasks { .. };

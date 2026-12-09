@@ -26,13 +26,23 @@ struct detail_Node {
     first:    i32    = -1,
     next:     i32    = -1,
     routes:   i32[7] = [-1; 7],
+    // The hash of a literal's text, the node's one `{name}` child and one `{*name}` child (-1 for none), and, for a node
+    // with many literal children, the open-addressing table that finds one by the hash of the path segment: its offset
+    // in `detail_table` and its size minus one (0 for no table, and the children are then scanned).
+    hash:  u64 = 0,
+    param: i32 = -1,
+    wild:  i32 = -1,
+    table: i32 = 0,
+    mask:  i32 = 0,
 }
 
 // What a route remembers beyond the application's copy: where its parameter names are in the text arena, in order.
 struct detail_RouteInfo { nparams: i64 = 0, name_off: u32[8] = [0; 8], name_len: u16[8] = [0; 8], node: i32 = -1, kind: i64 = -1 }
 
-var detail_nodes:  detail_Node[>..]      = [];
-var detail_text:   u8[>..]               = [];
+var detail_nodes: detail_Node[>..] = [];
+var detail_text:  u8[>..]          = [];
+// The tables of the nodes that have one: child node indices, -1 for an empty cell.
+var detail_table:  i32[>..]              = [];
 var detail_routes: Route[>..]            = [];
 var detail_rinfo:  detail_RouteInfo[>..] = [];
 // The route that runs when nothing matches (-1 for a plain 404).
@@ -47,6 +57,7 @@ var detail_any_node: i64 = -1;
 fn detail_routes_reset() {
     detail_nodes.clear();
     detail_text.clear();
+    detail_table.clear();
     detail_routes.clear();
     detail_rinfo.clear();
     detail_fallback_route = -1;
@@ -66,6 +77,13 @@ fn detail_slot_name(i: i64) -> const u8[:] {
 fn detail_text_of(off: u32, len: u16) -> const u8[:] {
     let a = off as i64;
     return detail_text[a..a + len];
+}
+
+// FNV-1a over the bytes of a path segment or a literal.
+fn detail_hash(s: const u8[:]) -> u64 {
+    var h: u64 = 14695981039346656037;
+    for c in s { h = (h ^ c) * 1099511628211; }
+    return h;
 }
 
 fn detail_text_add(s: const u8[:]) -> u32 {
@@ -188,14 +206,17 @@ fn detail_insert(ri: i64) -> const u8[:] {
             c = n.next;
         }
         if child < 0 {
-            var fresh = detail_Node { kind, 0, 0, -1, detail_nodes[node].first, [-1; 7] };
+            var fresh = detail_Node { kind, 0, 0, -1, detail_nodes[node].first, [-1; 7], 0, -1, -1, 0, 0 };
             if kind == SEG_LITERAL {
                 fresh.text_off = detail_text_add(text);
                 fresh.text_len = text.len as! u16;
+                fresh.hash = detail_hash(text);
             }
             detail_nodes.push(fresh);
             child = detail_nodes.len - 1;
             detail_nodes[node].first = child as i32;
+            if kind == SEG_PARAM { detail_nodes[node].param = child as i32; }
+            if kind == SEG_WILDCARD { detail_nodes[node].wild = child as i32; }
         }
         node = child;
         pos = e + 1;
@@ -234,7 +255,42 @@ fn detail_build_routes(routes: const Route[:]) -> i64 {
             problems += 1;
         }
     }
+    detail_index_nodes();
     return problems;
+}
+
+// Gives every node with more than `TABLE_AT` literal children a hash table, so a lookup among hundreds of sibling routes
+// costs one probe, not a scan.
+let TABLE_AT: i64 = 6;
+
+fn detail_index_nodes() {
+    var ni = 0;
+    while ni < detail_nodes.len {
+        var count = 0;
+        var c = detail_nodes[ni].first;
+        while c >= 0 {
+            if detail_nodes[c].kind == SEG_LITERAL { count += 1; }
+            c = detail_nodes[c].next;
+        }
+        if count > TABLE_AT {
+            var size = 16;
+            while size < count * 2 { size = size * 2; }
+            let at = detail_table.len;
+            for i in size { detail_table.push(-1); }
+            c = detail_nodes[ni].first;
+            while c >= 0 {
+                if detail_nodes[c].kind == SEG_LITERAL {
+                    var k = (detail_nodes[c].hash & ((size - 1) as u64)) as i64;
+                    while detail_table[at + k] >= 0 { k = (k + 1) & (size - 1); }
+                    detail_table[at + k] = c;
+                }
+                c = detail_nodes[c].next;
+            }
+            detail_nodes[ni].table = at as i32;
+            detail_nodes[ni].mask = (size - 1) as i32;
+        }
+        ni += 1;
+    }
 }
 
 // ---- matching ----
@@ -274,41 +330,47 @@ recursive fn detail_walk(node: i64, rest: const u8[:], base: i64, pos: i64, m: M
     let e = detail_seg_end(rest, pos);
     let seg = rest[pos..e];
     let last = e >= rest.len;
-    var c = detail_nodes[node].first;
-    // literals first
-    while c >= 0 {
-        let n .= detail_nodes[c];
-        if n.kind == SEG_LITERAL && detail_text_of(n.text_off, n.text_len) == seg {
-            let r = if last { detail_finish_at(c, m) } else { detail_walk(c, rest, base, e + 1, m) };
-            if r >= 0 { return r; }
+    let nd .= detail_nodes[node];
+    // literals first: at most one child has this text
+    var lit = -1;
+    if nd.mask > 0 {
+        let mask = nd.mask as i64;
+        let h = detail_hash(seg);
+        var k = (h & (mask as u64)) as i64;
+        while lit < 0 {
+            let c = detail_table[nd.table + k];
+            if c < 0 { break; }
+            let n .= detail_nodes[c];
+            if n.hash == h && n.text_len == seg.len && detail_text_of(n.text_off, n.text_len) == seg { lit = c; }
+            k = (k + 1) & mask;
         }
-        c = n.next;
+    } else {
+        var c = nd.first;
+        while c >= 0 {
+            let n .= detail_nodes[c];
+            if n.kind == SEG_LITERAL && n.text_len == seg.len && detail_text_of(n.text_off, n.text_len) == seg { lit = c; break; }
+            c = n.next;
+        }
+    }
+    if lit >= 0 {
+        let r = if last { detail_finish_at(lit, m) } else { detail_walk(lit, rest, base, e + 1, m) };
+        if r >= 0 { return r; }
     }
     // then the parameter
-    c = detail_nodes[node].first;
-    while c >= 0 {
-        let n .= detail_nodes[c];
-        if n.kind == SEG_PARAM && seg.len > 0 {
-            let before = detail_cap.n;
-            detail_cap_push(base + pos, seg.len);
-            let r = if last { detail_finish_at(c, m) } else { detail_walk(c, rest, base, e + 1, m) };
-            if r >= 0 { return r; }
-            detail_cap.n = before;
-        }
-        c = n.next;
+    if nd.param >= 0 && seg.len > 0 {
+        let before = detail_cap.n;
+        detail_cap_push(base + pos, seg.len);
+        let r = if last { detail_finish_at(nd.param, m) } else { detail_walk(nd.param, rest, base, e + 1, m) };
+        if r >= 0 { return r; }
+        detail_cap.n = before;
     }
     // then the wildcard, which takes the rest of the path
-    c = detail_nodes[node].first;
-    while c >= 0 {
-        let n .= detail_nodes[c];
-        if n.kind == SEG_WILDCARD && pos < rest.len {
-            let before = detail_cap.n;
-            detail_cap_push(base + pos, rest.len - pos);
-            let r = detail_finish_at(c, m);
-            if r >= 0 { return r; }
-            detail_cap.n = before;
-        }
-        c = n.next;
+    if nd.wild >= 0 && pos < rest.len {
+        let before = detail_cap.n;
+        detail_cap_push(base + pos, rest.len - pos);
+        let r = detail_finish_at(nd.wild, m);
+        if r >= 0 { return r; }
+        detail_cap.n = before;
     }
     return -1;
 }

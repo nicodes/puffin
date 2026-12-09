@@ -1,4 +1,4 @@
-<!-- Generated from private documentation source. Do not edit directly. Source SHA256: 82e5e0e15144cbc999ec5a33d7603b47cf37837c88f395b7225bd289a4cbc022 -->
+<!-- Generated from private documentation source. Do not edit directly. Source SHA256: c617cda3186d3c6ed4a3220a0fe5e7104aa5caec388e53f95ca659ad35fcadec -->
 
 # Puffin
 
@@ -54,8 +54,8 @@ content-length: 25
 Import Puffin and Aukio by tag, and generate Aukio's platform file for your program.
 
 ```goose
-import aukio from "github.com/nicodes/aukio@v0.3.0";
-import puffin from "github.com/nicodes/puffin@v0.1.0";
+import aukio from "github.com/nicodes/aukio@v0.4.0";
+import puffin from "github.com/nicodes/puffin@v0.3.0";
 import platform.aukio;
 import tasks;
 ```

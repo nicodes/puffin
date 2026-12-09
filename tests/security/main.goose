@@ -1,6 +1,6 @@
 // Hostile input: request smuggling and desynchronisation attempts, protocol abuse, and a seeded fuzz of mutated requests.
 // Every case must end in a valid response or a closed connection, and the server must hold no connection afterwards.
-import aukio from "github.com/nicodes/aukio@v0.3.0";
+import aukio from "github.com/nicodes/aukio@v0.4.0";
 import puffin from "../..";
 import platform.aukio;
 import tasks;

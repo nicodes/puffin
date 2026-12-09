@@ -1,3 +1,4 @@
+import aukio;
 import src.types;
 import src.http;
 import src.state;
@@ -56,7 +57,7 @@ fn detail_dechunk(si: i64, blk: u8[:], raw_end: i64) -> i64 {
             if n > s.chunk_left { n = s.chunk_left; }
             if w + n > detail_cfg.body_capacity { result = CHUNK_TOO_LARGE; }
             else {
-                for i in n { blk[w + i] = blk[d + i]; }
+                aukio::copy_bytes(blk[w..w + n], blk[d..d + n]);
                 w += n;
                 d += n;
                 s.chunk_left -= n;

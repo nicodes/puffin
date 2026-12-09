@@ -1,4 +1,4 @@
-import aukio from "github.com/nicodes/aukio@v0.3.0";
+import aukio from "github.com/nicodes/aukio@v0.4.0";
 import puffin from "../..";
 import platform.aukio;
 import tasks;

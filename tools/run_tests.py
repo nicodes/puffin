@@ -21,13 +21,13 @@ from common import ROOT, goose_binary, goose_env
 EXPECTED = ROOT / "tests" / "expected"
 TIMEOUT = 180
 
-UNIT = [("tests/unit/parser.goose", "unit_parser.out"), ("tests/unit/route.goose", "unit_route.out"), ("tests/unit/json.goose", "unit_json.out")]
+UNIT = [("tests/unit/parser.goose", "unit_parser.out"), ("tests/unit/route.goose", "unit_route.out"), ("tests/unit/json.goose", "unit_json.out"), ("tests/unit/route_many.goose", "unit_route_many.out")]
 SIM = [("tests/sim/main.goose", "sim.out")]
 SECURITY = [("tests/security/main.goose", "security.out")]
 CHECKED = [path for path, _ in UNIT + SIM + SECURITY] + [
     "tests/integration/main.goose",
     "examples/hello/main.goose", "examples/json_api/main.goose", "examples/auth/main.goose",
-    "examples/timeouts/main.goose", "examples/shutdown/main.goose", "examples/leaderboard/main.goose", "bench/server/main.goose",
+    "examples/timeouts/main.goose", "examples/shutdown/main.goose", "examples/leaderboard/main.goose", "benchmarks/server/main.goose",
 ]
 
 
