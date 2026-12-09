@@ -32,14 +32,16 @@ fn settle<TT>(tasks: TT&) { aukio::poll(tasks, 100000); }
 // Writes `data` to the server and lets the server read it. A write that the simulation refuses for now (`Err.Again`, from
 // the pipe's size or an injected fault) is retried after the tasks have run.
 fn send<TT>(tasks: TT&, c: Client&, data: const u8[:]) {
-    var rest = data;
+    // `sent` counts the bytes written: no slice of `data` is kept across a `settle`, because the program that calls this may
+    // pass a slice of a growable global that the tasks it settles shrink (aukio-postgres's shared message buffer).
+    var sent = 0;
     var stalled = 0;
-    while rest.len > 0 && stalled < 200 {
-        let w = aukio_testing::write(c.stream, rest);
+    while sent < data.len && stalled < 200 {
+        let w = aukio_testing::write(c.stream, data[sent..]);
         if w.err == aukio::Err.Again || (w.err == aukio::Err.Ok && w.n == 0) { stalled += 1; settle(tasks); continue; }
         if w.err != aukio::Err.Ok { break; }
         stalled = 0;
-        rest = rest[w.n..];
+        sent += w.n;
         settle(tasks);
     }
     settle(tasks);
