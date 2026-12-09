@@ -64,9 +64,14 @@ async fn worker(plan: std::sync::Arc<Plan>, until: Instant, warm: Instant, inter
             Some(i) => {
                 let t = start + i * n;
                 n += 1;
+                // Tokio's timer ticks at a millisecond, which would be charged to the server: sleep until just before the
+                // intended time, then yield until it arrives.
                 let now = Instant::now();
-                if t > now {
-                    tokio::time::sleep(t - now).await;
+                if t > now + Duration::from_millis(2) {
+                    tokio::time::sleep(t - now - Duration::from_millis(2)).await;
+                }
+                while Instant::now() < t {
+                    tokio::task::yield_now().await;
                 }
                 t
             }

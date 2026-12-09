@@ -146,22 +146,24 @@ def main():
             if any(rows[name]["err"] for name, _, _ in programs):
                 print(f"{'':<14}{'errors':<10}" + "".join(f"{rows[name]['err']:>26}" for name, _, _ in programs), flush=True)
         if not wanted or "idle" in wanted:
+            # A fresh server for every measurement: the arenas of a server that has carried load are already grown.
             for count in [int(c) for c in options.idle.split(",") if c]:
                 cells = []
-                for name, _, port in programs:
-                    server = servers[name]
-                    empty = server.rss_kib()
+                for name, binary, port in programs:
                     values = []
                     for _ in range(3):
-                        holder = subprocess.Popen(pinned([gen, port, "idle", count], load_cores), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-                        holder.stdout.readline()
-                        time.sleep(1.0)
-                        values.append((server.rss_kib() - empty) * 1024 / count)
-                        holder.stdin.write("x")
-                        holder.stdin.close()
-                        holder.wait()
-                        time.sleep(1.0)
-                        empty = server.rss_kib()
+                        fresh = Server(name, binary, port + 100, server_core)
+                        try:
+                            empty = fresh.rss_kib()
+                            holder = subprocess.Popen(pinned([gen, port + 100, "idle", count], load_cores), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+                            holder.stdout.readline()
+                            time.sleep(1.0)
+                            values.append((fresh.rss_kib() - empty) * 1024 / count)
+                            holder.stdin.write("x")
+                            holder.stdin.close()
+                            holder.wait()
+                        finally:
+                            fresh.stop()
                     cells.append(cell(values))
                 print(f"{'idle ' + str(count):<14}{'bytes/conn':<10}" + "".join(f"{c:>26}" for c in cells), flush=True)
     finally:
