@@ -54,7 +54,13 @@ coro fn puffin_read_head(si: i64) -> i64 yield aukio::Waits resume aukio::Event 
         if s.rlen == 0 {
             if puffin::detail_draining { return HEAD_CANCELLED; }
             ms = puffin::detail_cfg.idle_timeout_ms;
+            // Idle: wait for the first byte holding no buffer, and take one only when something can be read.
             s.idle = true;
+            let w = aukio_wait_readable(s.stream, ms);
+            s.idle = false;
+            if w == aukio::Err.TimedOut { return HEAD_IDLE; }
+            if w != aukio::Err.Ok { return HEAD_CANCELLED; }
+            puffin::detail_rblock_ensure(si);
         } else {
             ms = puffin_ms_until(s.head_started_ns + puffin::detail_cfg.header_timeout_ms * 1000000, now);
             s.idle = false;
@@ -181,6 +187,7 @@ coro fn puffin_send(si: i64) -> bool yield aukio::Waits resume aukio::Event {
 // for a short while, so the peer sees the response instead of a reset.
 coro fn puffin_linger(si: i64) -> i64 yield aukio::Waits resume aukio::Event {
     let s .= puffin::detail_slots[si];
+    puffin::detail_rblock_ensure(si);
     aukio::shutdown_write(s.stream);
     var total = 0;
     let deadline = aukio::now() + 1000000000;

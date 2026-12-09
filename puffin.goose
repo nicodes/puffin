@@ -1,4 +1,4 @@
-import aukio from "github.com/nicodes/aukio@v0.2.2";
+import aukio from "github.com/nicodes/aukio@v0.3.0";
 import .src.types;
 import .src.http;
 import .src.jsonapi;

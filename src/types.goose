@@ -120,9 +120,9 @@ struct Config {
 struct Slot {
     stream: aukio::TcpStream = aukio::TcpStream {},
     used:   bool             = false,
-    // Where this slot's read buffer starts in the buffer arena, and how many of its bytes hold unread data.
-    rbase: i64 = 0,
-    rlen:  i64 = 0,
+    // The read block this slot holds (-1 for none), and how many of its bytes hold unread data.
+    rblock: i64 = -1,
+    rlen:   i64 = 0,
     // Bytes of the read buffer already scanned for the end of the head.
     scan: i64 = 0,
     // Write buffer and body block currently held (-1 for none).

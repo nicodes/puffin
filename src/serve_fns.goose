@@ -420,4 +420,5 @@ fn detail_request_done(si: i64) {
     s.req.body = "";
     detail_served += 1;
     if keep > 0 { s.head_started_ns = aukio::now(); }
+    detail_rblock_trim(si);
 }
