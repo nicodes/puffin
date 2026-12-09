@@ -119,7 +119,7 @@ fn detail_compose(si: i64, w: Writer&) {
     }
 }
 
-var detail_w:    Writer  = Writer { buf: detail_nobuf[..] };
+var detail_w:    Writer     = Writer { buf: detail_nobuf[..] };
 var detail_head: u8[..1536] = "";
 
 // Runs the layers' `after` hooks, bottom to top, then composes the response.

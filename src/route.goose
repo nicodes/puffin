@@ -29,18 +29,18 @@ struct detail_Node {
     // The hash of a literal's text, the node's one `{name}` child and one `{*name}` child (-1 for none), and, for a node
     // with many literal children, the open-addressing table that finds one by the hash of the path segment: its offset
     // in `detail_table` and its size minus one (0 for no table, and the children are then scanned).
-    hash:     u64    = 0,
-    param:    i32    = -1,
-    wild:     i32    = -1,
-    table:    i32    = 0,
-    mask:     i32    = 0,
+    hash:  u64 = 0,
+    param: i32 = -1,
+    wild:  i32 = -1,
+    table: i32 = 0,
+    mask:  i32 = 0,
 }
 
 // What a route remembers beyond the application's copy: where its parameter names are in the text arena, in order.
 struct detail_RouteInfo { nparams: i64 = 0, name_off: u32[8] = [0; 8], name_len: u16[8] = [0; 8], node: i32 = -1, kind: i64 = -1 }
 
-var detail_nodes:  detail_Node[>..]      = [];
-var detail_text:   u8[>..]               = [];
+var detail_nodes: detail_Node[>..] = [];
+var detail_text:  u8[>..]          = [];
 // The tables of the nodes that have one: child node indices, -1 for an empty cell.
 var detail_table:  i32[>..]              = [];
 var detail_routes: Route[>..]            = [];
