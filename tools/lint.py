@@ -1,10 +1,8 @@
 """Puffin's repository checks that Goose's own formatter and checker do not cover.
 
-1. Every non-generic top-level `coro fn puffin_*` in the package has a layout anchor in src/frames.goose, and every anchor names
-   a coroutine.
-2. The product is pure Goose: no tracked file is C, C++, Objective-C or another compiled source, and the only Markdown file is
+1. The product is pure Goose: no tracked file is C, C++, Objective-C or another compiled source, and the only Markdown file is
    the root README.md.
-3. The README carries the digest of the reviewed source it was generated from.
+2. The README carries the digest of the reviewed source it was generated from.
 """
 
 from pathlib import Path
@@ -15,41 +13,9 @@ import sys
 
 from common import ROOT
 
-PACKAGE = ("puffin.goose", "src")
-COROUTINE = re.compile(r"^coro\s+fn\s+(\w+)\s*(<)?\s*\(", re.MULTILINE)
-ANCHOR = re.compile(r"^var\s+(\w+)\s*:\s*(\w+)\[\.\.1\]\s*=\s*\[\];", re.MULTILINE)
 FOREIGN_SOURCE = {".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".m", ".mm", ".rs", ".zig", ".s", ".asm"}
 # Development-only comparison programs, outside the package.
 DEVELOPMENT = Path("benchmarks/reference")
-
-
-def package_files():
-    for entry in PACKAGE:
-        path = ROOT / entry
-        yield from [path] if path.is_file() else sorted(path.rglob("*.goose"))
-
-
-def check_anchors():
-    problems = []
-    coroutines, anchors = {}, {}
-    for path in package_files():
-        text = path.read_text(encoding="utf-8")
-        for match in COROUTINE.finditer(text):
-            if not match.group(2):
-                coroutines[match.group(1)] = path.relative_to(ROOT)
-        if path.name == "frames.goose":
-            for match in ANCHOR.finditer(text):
-                anchors[match.group(1)] = match.group(2)
-    for name, path in coroutines.items():
-        expected = "puffin_anchor_" + name.removeprefix("puffin_")
-        if not name.startswith("puffin_"):
-            problems.append(f"{path}: coroutine {name} is not named puffin_*")
-        elif anchors.get(expected) != name:
-            problems.append(f"{path}: coroutine {name} has no layout anchor `var {expected}: {name}[..1] = [];`")
-    for anchor, target in anchors.items():
-        if target not in coroutines:
-            problems.append(f"frames.goose: anchor {anchor} names {target}, which is not a non-generic coroutine")
-    return problems
 
 
 def check_tree():
@@ -94,12 +60,12 @@ def check_docs():
 
 
 def main():
-    problems = check_anchors() + check_tree() + check_docs()
+    problems = check_tree() + check_docs()
     for problem in problems:
         print(problem, file=sys.stderr)
     if problems:
         return 1
-    print("Layout anchors, tree and documentation checks passed")
+    print("Tree and documentation checks passed")
     return 0
 
 

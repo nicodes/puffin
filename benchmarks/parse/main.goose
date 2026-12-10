@@ -2,7 +2,7 @@
 // plain and a header-heavy request, the head scan, and the router among 3 and among 500 sibling routes.
 //     goose build benchmarks/parse/main.goose -o puffin-parse && ./puffin-parse head32 100000
 // Prints `name n ns/op`. Pair it with `benchmarks` instruction counts (user-space instructions do not move with the machine).
-import aukio from "github.com/nicodes/aukio@v0.4.0";
+import aukio from "github.com/nicodes/aukio@v0.4.1";
 import puffin from "../..";
 import platform.aukio;
 import os;
