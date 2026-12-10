@@ -98,7 +98,7 @@
   <h3 id="serve">Serving</h3>
   <p><code>puffin::serve(tasks, layers, routes[..], puffin::Config { port: 8080 })</code> checks the routes, listens and starts the accept loop; it returns <code>aukio::Err.Ok</code> or the error of the listen (<code>aukio::Err.AddrInUse</code>, for example). Run the tasks with <code>aukio::run(tasks)</code>. <code>puffin::setup</code> does everything except listening, for tests that attach their own streams. <code>puffin::local_addr()</code> tells you the port after listening on port 0.</p>
   <p><code>puffin::Config</code> holds every limit and timeout and every field has a safe default. They are explained below, under <a href="#limits">limits</a> and <a href="#timeouts">timeouts</a>.</p>
-  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>hello-main.goose</strong><button type="button" class="copy" data-copy aria-label="Copy hello-main.goose" hidden></button></div><pre tabindex="0"><code>import aukio from &quot;github.com/nicodes/aukio@v0.4.0&quot;;
+  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>hello-main.goose</strong><button type="button" class="copy" data-copy aria-label="Copy hello-main.goose" hidden></button></div><pre tabindex="0"><code>import aukio from &quot;github.com/nicodes/aukio@v0.4.1&quot;;
 import puffin from &quot;../..&quot;;
 import platform.aukio;
 import os;
@@ -428,7 +428,7 @@ root struct Tasks {
     stopper:   aukio::Cell&lt;stopper&gt;[&gt;..]                      = [],
 }
 var tasks: Tasks = Tasks { .. };</code></pre></div>
-  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>leaderboard-main.goose</strong><button type="button" class="copy" data-copy aria-label="Copy leaderboard-main.goose" hidden></button></div><pre tabindex="0"><code>import aukio from &quot;github.com/nicodes/aukio@v0.4.0&quot;;
+  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>leaderboard-main.goose</strong><button type="button" class="copy" data-copy aria-label="Copy leaderboard-main.goose" hidden></button></div><pre tabindex="0"><code>import aukio from &quot;github.com/nicodes/aukio@v0.4.1&quot;;
 import puffin from &quot;../..&quot;;
 import platform.aukio;
 import os;

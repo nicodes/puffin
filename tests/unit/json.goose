@@ -1,4 +1,4 @@
-import aukio from "github.com/nicodes/aukio@v0.4.0";
+import aukio from "github.com/nicodes/aukio@v0.4.1";
 import puffin from "../..";
 import platform.aukio;
 enum Sort { Asc, Desc }

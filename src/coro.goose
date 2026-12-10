@@ -8,7 +8,7 @@ import src.serve_fns;
 import src.chunked;
 
 // The connection's coroutines that do not depend on the application: reading a head and a body, writing a response, and the
-// lingering close. They are top-level `puffin_*` coroutines, anchored in frames.goose (Aukio plan 3.10). Each one returns
+// lingering close. They are top-level `puffin_*` coroutines. Each one returns
 // a small code the generic connection coroutine acts on.
 
 // `puffin_read_head` results.
