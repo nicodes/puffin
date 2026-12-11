@@ -52,7 +52,7 @@ coro fn health(input: puffin::None) -> puffin::Text yield aukio::Waits resume au
     return puffin::text("ok");
 }
 coro fn slow(input: puffin::None) -> puffin::Text yield aukio::Waits resume aukio::Event {
-    let e = aukio_sleep(5000);
+    let e = aukio::sleep(5000);
     if e != aukio::Err.Ok { cleaned += 1; return puffin::text("cancelled"); }
     return puffin::text("slow done");
 }
@@ -78,32 +78,32 @@ coro fn dial(period: i64) -> aukio::TcpStream yield aukio::Waits resume aukio::E
     let o = aukio::tcp_socket();
     var stream = o.stream;
     let a = puffin::local_addr();
-    let e = aukio_connect(stream, a.addr);
+    let e = aukio::connect(stream, a.addr);
     return stream;
 }
 // A task that is not a handler: its parameter is not called input, so routes cannot name it.
 coro fn background(period: i64) yield aukio::Waits resume aukio::Event {
-    let e = aukio_sleep(period);
+    let e = aukio::sleep(period);
 }
 
 struct Layers { id: puffin::RequestId, cors: puffin::Cors }
 var layers = Layers { id: puffin::RequestId {}, cors: puffin::Cors { origins: "https://app.example", methods: "GET, POST", headers: "content-type", max_age: 60, credentials: false } };
 
 root struct Tasks {
-    conns:       aukio::Cell<puffin_conn<Tasks, Layers>>[>..]   = [],
-    accept:      aukio::Cell<puffin_accept<Tasks, Layers>>[>..] = [],
-    get_user:    aukio::Cell<get_user>[>..]                     = [],
-    post_user:   aukio::Cell<post_user>[>..]                    = [],
-    echo_header: aukio::Cell<echo_header>[>..]                  = [],
-    secret:      aukio::Cell<secret>[>..]                       = [],
-    raw:         aukio::Cell<raw>[>..]                          = [],
-    health:      aukio::Cell<health>[>..]                       = [],
-    slow:        aukio::Cell<slow>[>..]                         = [],
-    redirect:    aukio::Cell<redirect>[>..]                     = [],
-    form:        aukio::Cell<form>[>..]                         = [],
-    missing:     aukio::Cell<missing>[>..]                      = [],
-    put_user:    aukio::Cell<put_user>[>..]                     = [],
-    background:  aukio::Cell<background>[>..]                   = [],
-    dial:        aukio::Cell<dial>[>..]                         = [],
+    conns:       aukio::Cell<puffin::conn<Tasks, Layers>>[>..]   = [],
+    accept:      aukio::Cell<puffin::accept<Tasks, Layers>>[>..] = [],
+    get_user:    aukio::Cell<get_user>[>..]                      = [],
+    post_user:   aukio::Cell<post_user>[>..]                     = [],
+    echo_header: aukio::Cell<echo_header>[>..]                   = [],
+    secret:      aukio::Cell<secret>[>..]                        = [],
+    raw:         aukio::Cell<raw>[>..]                           = [],
+    health:      aukio::Cell<health>[>..]                        = [],
+    slow:        aukio::Cell<slow>[>..]                          = [],
+    redirect:    aukio::Cell<redirect>[>..]                      = [],
+    form:        aukio::Cell<form>[>..]                          = [],
+    missing:     aukio::Cell<missing>[>..]                       = [],
+    put_user:    aukio::Cell<put_user>[>..]                      = [],
+    background:  aukio::Cell<background>[>..]                    = [],
+    dial:        aukio::Cell<dial>[>..]                          = [],
 }
 var tasks: Tasks = Tasks { .. };

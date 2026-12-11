@@ -4,20 +4,20 @@
 var layers = puffin::NoLayers {};
 
 coro fn slow(input: puffin::None) -> puffin::Text yield aukio::Waits resume aukio::Event {
-    let e = aukio_sleep(3000);
+    let e = aukio::sleep(3000);
     return puffin::text("finished");
 }
 
 coro fn stopper(drain_ms: i64) yield aukio::Waits resume aukio::Event {
-    let s = aukio_select2(aukio_signal { 2 }, aukio_signal { 15 });
+    let s = aukio::select2(aukio::signal { 2 }, aukio::signal { 15 });
     print("signal received, draining for ", drain_ms, " ms");
     puffin::shutdown(tasks, layers, drain_ms);
 }
 
 root struct Tasks {
-    conns:   aukio::Cell<puffin_conn<Tasks, puffin::NoLayers>>[>..]   = [],
-    accept:  aukio::Cell<puffin_accept<Tasks, puffin::NoLayers>>[>..] = [],
-    slow:    aukio::Cell<slow>[>..]                                   = [],
-    stopper: aukio::Cell<stopper>[>..]                                = [],
+    conns:   aukio::Cell<puffin::conn<Tasks, puffin::NoLayers>>[>..]   = [],
+    accept:  aukio::Cell<puffin::accept<Tasks, puffin::NoLayers>>[>..] = [],
+    slow:    aukio::Cell<slow>[>..]                                    = [],
+    stopper: aukio::Cell<stopper>[>..]                                 = [],
 }
 var tasks: Tasks = Tasks { .. };

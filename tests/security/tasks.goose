@@ -12,9 +12,9 @@ struct Layers { id: puffin::RequestId }
 var layers = Layers { id: puffin::RequestId {} };
 
 root struct Tasks {
-    conns:  aukio::Cell<puffin_conn<Tasks, Layers>>[>..]   = [],
-    accept: aukio::Cell<puffin_accept<Tasks, Layers>>[>..] = [],
-    health: aukio::Cell<health>[>..]                       = [],
-    raw:    aukio::Cell<raw>[>..]                          = [],
+    conns:  aukio::Cell<puffin::conn<Tasks, Layers>>[>..]   = [],
+    accept: aukio::Cell<puffin::accept<Tasks, Layers>>[>..] = [],
+    health: aukio::Cell<health>[>..]                        = [],
+    raw:    aukio::Cell<raw>[>..]                           = [],
 }
 var tasks: Tasks = Tasks { .. };

@@ -8,10 +8,10 @@ import src.serve_fns;
 import src.chunked;
 
 // The connection's coroutines that do not depend on the application: reading a head and a body, writing a response, and the
-// lingering close. They are top-level `puffin_*` coroutines. Each one returns
+// lingering close. They are `puffin::detail_*` coroutines. Each one returns
 // a small code the generic connection coroutine acts on.
 
-// `puffin_read_head` results.
+// `puffin::detail_read_head` results.
 let HEAD_OK:        i64 = 0;
 let HEAD_CLOSED:    i64 = 1;
 let HEAD_IDLE:      i64 = 2;
@@ -30,7 +30,7 @@ fn puffin_ms_until(deadline: i64, now: i64) -> i64 {
 // `HEAD_BAD` for a malformed or oversize head (the status to answer is in the slot); `HEAD_IDLE` when the keep-alive
 // connection was idle too long; `HEAD_SLOW` when the head did not arrive in time; `HEAD_CLOSED` when the peer went away;
 // `HEAD_CANCELLED` when the task was asked to stop while idle.
-coro fn puffin_read_head(si: i64) -> i64 yield aukio::Waits resume aukio::Event {
+coro fn puffin::detail_read_head(si: i64) -> i64 yield aukio::Waits resume aukio::Event {
     loop {
         let s .= puffin::detail_slots[si];
         if s.rlen > 0 {
@@ -55,7 +55,7 @@ coro fn puffin_read_head(si: i64) -> i64 yield aukio::Waits resume aukio::Event 
             ms = puffin::detail_cfg.idle_timeout_ms;
             // Idle: wait for the first byte holding no buffer, and take one only when something can be read.
             s.idle = true;
-            let w = aukio_wait_readable(s.stream, ms);
+            let w = aukio::wait_readable(s.stream, ms);
             s.idle = false;
             if w == aukio::Err.TimedOut { return HEAD_IDLE; }
             if w != aukio::Err.Ok { return HEAD_CANCELLED; }
@@ -64,7 +64,7 @@ coro fn puffin_read_head(si: i64) -> i64 yield aukio::Waits resume aukio::Event 
             ms = puffin_ms_until(s.head_started_ns + puffin::detail_cfg.header_timeout_ms * 1000000, aukio::now_coarse());
             s.idle = false;
         }
-        let t = aukio_timeout(ms, aukio_read { s.stream, puffin::detail_rbuf(si)[s.rlen..] });
+        let t = aukio::timeout(ms, aukio::read { s.stream, puffin::detail_rbuf(si)[s.rlen..] });
         s.idle = false;
         if !t.finished { return if s.rlen == 0 { HEAD_IDLE } else { HEAD_SLOW }; }
         let io = result(t.child);
@@ -75,7 +75,7 @@ coro fn puffin_read_head(si: i64) -> i64 yield aukio::Waits resume aukio::Event 
     }
 }
 
-// `puffin_read_body` results.
+// `puffin::detail_read_body` results.
 let BODY_OK:     i64 = 0;
 let BODY_CLOSED: i64 = 1;
 let BODY_SLOW:   i64 = 2;
@@ -84,7 +84,7 @@ let BODY_BAD:    i64 = 3;
 // Reads the request body: in place when a `Content-Length` body fits behind the head in the read buffer, otherwise into a
 // body block (chunked bodies are decoded there). `BODY_OK` leaves the body in the slot's request; `BODY_BAD` has the status
 // in the slot (400, 413 or 503); `BODY_SLOW` and `BODY_CLOSED` end the connection.
-coro fn puffin_read_body(si: i64) -> i64 yield aukio::Waits resume aukio::Event {
+coro fn puffin::detail_read_body(si: i64) -> i64 yield aukio::Waits resume aukio::Event {
     let s .= puffin::detail_slots[si];
     let cl = s.req.content_length;
     let chunked = s.req.chunked;
@@ -96,7 +96,7 @@ coro fn puffin_read_body(si: i64) -> i64 yield aukio::Waits resume aukio::Event 
     if !chunked && head + cl <= cfg.read_buffer {
         // in place
         while s.rlen < head + cl {
-            let t = aukio_timeout(puffin_ms_until(deadline, aukio::now()), aukio_read { s.stream, puffin::detail_rbuf(si)[s.rlen..] });
+            let t = aukio::timeout(puffin_ms_until(deadline, aukio::now()), aukio::read { s.stream, puffin::detail_rbuf(si)[s.rlen..] });
             if !t.finished { return BODY_SLOW; }
             let io = result(t.child);
             if io.err != aukio::Err.Ok || io.n == 0 { return BODY_CLOSED; }
@@ -135,7 +135,7 @@ coro fn puffin_read_body(si: i64) -> i64 yield aukio::Waits resume aukio::Event 
                 s.body_dpos = s.body_len;
                 if s.body_raw >= cfg.body_capacity { s.status = 413; return BODY_BAD; }
             }
-            let t = aukio_timeout(puffin_ms_until(deadline, aukio::now()), aukio_read { s.stream, blk[s.body_raw..] });
+            let t = aukio::timeout(puffin_ms_until(deadline, aukio::now()), aukio::read { s.stream, blk[s.body_raw..] });
             if !t.finished { return BODY_SLOW; }
             let io = result(t.child);
             if io.err != aukio::Err.Ok || io.n == 0 { return BODY_CLOSED; }
@@ -153,7 +153,7 @@ coro fn puffin_read_body(si: i64) -> i64 yield aukio::Waits resume aukio::Event 
     aukio::copy_bytes(blk[..got], rb[head..head + got]);
     s.consumed = head + got;
     while got < cl {
-        let t = aukio_timeout(puffin_ms_until(deadline, aukio::now()), aukio_read { s.stream, blk[got..cl] });
+        let t = aukio::timeout(puffin_ms_until(deadline, aukio::now()), aukio::read { s.stream, blk[got..cl] });
         if !t.finished { return BODY_SLOW; }
         let io = result(t.child);
         if io.err != aukio::Err.Ok || io.n == 0 { return BODY_CLOSED; }
@@ -164,19 +164,19 @@ coro fn puffin_read_body(si: i64) -> i64 yield aukio::Waits resume aukio::Event 
 }
 
 // Sends `100 Continue` for an `Expect: 100-continue` request, under the write timeout.
-coro fn puffin_send_continue(si: i64) -> bool yield aukio::Waits resume aukio::Event {
+coro fn puffin::detail_send_continue(si: i64) -> bool yield aukio::Waits resume aukio::Event {
     let s .= puffin::detail_slots[si];
-    let t = aukio_timeout(puffin::detail_cfg.write_timeout_ms, aukio_write_all { s.stream, "HTTP/1.1 100 Continue\r\n\r\n" });
+    let t = aukio::timeout(puffin::detail_cfg.write_timeout_ms, aukio::write_all { s.stream, "HTTP/1.1 100 Continue\r\n\r\n" });
     if !t.finished { return false; }
     return result(t.child).err == aukio::Err.Ok;
 }
 
 // Writes the composed response (head, then the body when it is held by reference), under the write timeout. False when the
 // connection failed or the write timed out.
-coro fn puffin_send(si: i64) -> bool yield aukio::Waits resume aukio::Event {
+coro fn puffin::detail_send(si: i64) -> bool yield aukio::Waits resume aukio::Event {
     let s .= puffin::detail_slots[si];
     let blk = puffin::detail_wblock(s.wblock);
-    let t = aukio_timeout(puffin::detail_cfg.write_timeout_ms, aukio_write_all { s.stream, blk[s.wstart..s.wstart + s.wlen] });
+    let t = aukio::timeout(puffin::detail_cfg.write_timeout_ms, aukio::write_all { s.stream, blk[s.wstart..s.wstart + s.wlen] });
     if !t.finished { return false; }
     if result(t.child).err != aukio::Err.Ok { return false; }
     return true;
@@ -184,14 +184,14 @@ coro fn puffin_send(si: i64) -> bool yield aukio::Waits resume aukio::Event {
 
 // The lingering close after an answer that left part of the request unread: close the writing half, then read and discard
 // for a short while, so the peer sees the response instead of a reset.
-coro fn puffin_linger(si: i64) -> i64 yield aukio::Waits resume aukio::Event {
+coro fn puffin::detail_linger(si: i64) -> i64 yield aukio::Waits resume aukio::Event {
     let s .= puffin::detail_slots[si];
     puffin::detail_rblock_ensure(si);
     aukio::shutdown_write(s.stream);
     var total = 0;
     let deadline = aukio::now() + 1000000000;
     while total < 262144 {
-        let t = aukio_timeout(puffin_ms_until(deadline, aukio::now()), aukio_read { s.stream, puffin::detail_rbuf(si)[..] });
+        let t = aukio::timeout(puffin_ms_until(deadline, aukio::now()), aukio::read { s.stream, puffin::detail_rbuf(si)[..] });
         if !t.finished { return total; }
         let io = result(t.child);
         if io.err != aukio::Err.Ok || io.n == 0 { return total; }

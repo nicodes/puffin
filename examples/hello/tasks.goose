@@ -16,10 +16,10 @@ coro fn health(input: puffin::None) -> puffin::Text yield aukio::Waits resume au
 
 // The task table: the connection and accept coroutines, then one field per handler.
 root struct Tasks {
-    conns:  aukio::Cell<puffin_conn<Tasks, puffin::NoLayers>>[>..]   = [],
-    accept: aukio::Cell<puffin_accept<Tasks, puffin::NoLayers>>[>..] = [],
-    hello:  aukio::Cell<hello>[>..]                                  = [],
-    health: aukio::Cell<health>[>..]                                 = [],
+    conns:  aukio::Cell<puffin::conn<Tasks, puffin::NoLayers>>[>..]   = [],
+    accept: aukio::Cell<puffin::accept<Tasks, puffin::NoLayers>>[>..] = [],
+    hello:  aukio::Cell<hello>[>..]                                   = [],
+    health: aukio::Cell<health>[>..]                                  = [],
 }
 var tasks: Tasks = Tasks { .. };
 var layers = puffin::NoLayers {};

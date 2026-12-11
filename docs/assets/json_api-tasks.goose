@@ -53,12 +53,12 @@ coro fn remove(input: OneIn) -> puffin::Status yield aukio::Waits resume aukio::
 }
 
 root struct Tasks {
-    conns:  aukio::Cell<puffin_conn<Tasks, Layers>>[>..]   = [],
-    accept: aukio::Cell<puffin_accept<Tasks, Layers>>[>..] = [],
-    create: aukio::Cell<create>[>..]                       = [],
-    get:    aukio::Cell<get>[>..]                          = [],
-    list:   aukio::Cell<list>[>..]                         = [],
-    remove: aukio::Cell<remove>[>..]                       = [],
+    conns:  aukio::Cell<puffin::conn<Tasks, Layers>>[>..]   = [],
+    accept: aukio::Cell<puffin::accept<Tasks, Layers>>[>..] = [],
+    create: aukio::Cell<create>[>..]                        = [],
+    get:    aukio::Cell<get>[>..]                           = [],
+    list:   aukio::Cell<list>[>..]                          = [],
+    remove: aukio::Cell<remove>[>..]                        = [],
 }
 struct Layers { id: puffin::RequestId, log: puffin::AccessLog }
 var tasks: Tasks = Tasks { .. };
