@@ -75,15 +75,15 @@ coro fn blob(input: BlobIn) -> puffin::Text yield aukio::Waits resume aukio::Eve
 var layers = puffin::NoLayers {};
 
 root struct Tasks {
-    conns:  aukio::Cell<puffin_conn<Tasks, puffin::NoLayers>>[>..]   = [],
-    accept: aukio::Cell<puffin_accept<Tasks, puffin::NoLayers>>[>..] = [],
-    health: aukio::Cell<health>[>..]                                 = [],
-    hello:  aukio::Cell<hello>[>..]                                  = [],
-    page:   aukio::Cell<page>[>..]                                   = [],
-    user:   aukio::Cell<user>[>..]                                   = [],
-    search: aukio::Cell<search>[>..]                                 = [],
-    upload: aukio::Cell<upload>[>..]                                 = [],
-    item:   aukio::Cell<item>[>..]                                   = [],
-    blob:   aukio::Cell<blob>[>..]                                   = [],
+    conns:  aukio::Cell<puffin::conn<Tasks, puffin::NoLayers>>[>..]   = [],
+    accept: aukio::Cell<puffin::accept<Tasks, puffin::NoLayers>>[>..] = [],
+    health: aukio::Cell<health>[>..]                                  = [],
+    hello:  aukio::Cell<hello>[>..]                                   = [],
+    page:   aukio::Cell<page>[>..]                                    = [],
+    user:   aukio::Cell<user>[>..]                                    = [],
+    search: aukio::Cell<search>[>..]                                  = [],
+    upload: aukio::Cell<upload>[>..]                                  = [],
+    item:   aukio::Cell<item>[>..]                                    = [],
+    blob:   aukio::Cell<blob>[>..]                                    = [],
 }
 var tasks: Tasks = Tasks { .. };

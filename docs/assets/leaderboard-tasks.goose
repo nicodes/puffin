@@ -23,7 +23,7 @@ struct BoardIn { path: puffin::Path<BoardName>, query: puffin::Query<TopN> }
 coro fn submit(input: SubmitIn) -> puffin::Either<puffin::WithStatus<puffin::Json<Accepted>>, puffin::WithStatus<puffin::Text>>
         yield aukio::Waits resume aukio::Event {
     let s = input.body.value;
-    let e = aukio_sleep(10);
+    let e = aukio::sleep(10);
     if e != aukio::Err.Ok { return puffin::second<puffin::WithStatus<puffin::Json<Accepted>>, puffin::WithStatus<puffin::Text>>(puffin::with_status(503, puffin::text("verification was cancelled\n"))); }
     if s.score < 0 || s.replay.len == 0 {
         return puffin::second<puffin::WithStatus<puffin::Json<Accepted>>, puffin::WithStatus<puffin::Text>>(puffin::with_status(422, puffin::text("the replay does not verify\n")));
@@ -61,7 +61,7 @@ coro fn readiness(input: puffin::None) -> puffin::WithStatus<puffin::Text> yield
 }
 
 coro fn stopper(drain_ms: i64) yield aukio::Waits resume aukio::Event {
-    let s = aukio_select2(aukio_signal { 2 }, aukio_signal { 15 });
+    let s = aukio::select2(aukio::signal { 2 }, aukio::signal { 15 });
     ready = false;
     puffin::shutdown(tasks, layers, drain_ms);
 }
@@ -70,12 +70,12 @@ struct Layers { id: puffin::RequestId, cors: puffin::Cors }
 var layers = Layers { id: puffin::RequestId {}, cors: puffin::Cors { origins: "*", methods: "GET, POST", headers: "content-type", max_age: 600, credentials: false } };
 
 root struct Tasks {
-    conns:     aukio::Cell<puffin_conn<Tasks, Layers>>[>..]   = [],
-    accept:    aukio::Cell<puffin_accept<Tasks, Layers>>[>..] = [],
-    submit:    aukio::Cell<submit>[>..]                       = [],
-    board:     aukio::Cell<board>[>..]                        = [],
-    health:    aukio::Cell<health>[>..]                       = [],
-    readiness: aukio::Cell<readiness>[>..]                    = [],
-    stopper:   aukio::Cell<stopper>[>..]                      = [],
+    conns:     aukio::Cell<puffin::conn<Tasks, Layers>>[>..]   = [],
+    accept:    aukio::Cell<puffin::accept<Tasks, Layers>>[>..] = [],
+    submit:    aukio::Cell<submit>[>..]                        = [],
+    board:     aukio::Cell<board>[>..]                         = [],
+    health:    aukio::Cell<health>[>..]                        = [],
+    readiness: aukio::Cell<readiness>[>..]                     = [],
+    stopper:   aukio::Cell<stopper>[>..]                       = [],
 }
 var tasks: Tasks = Tasks { .. };

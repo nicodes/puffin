@@ -28,10 +28,10 @@ coro fn health(input: puffin::None) -> puffin::Text yield aukio::Waits resume au
 
 struct Layers { id: puffin::RequestId, auth: ApiKey }
 root struct Tasks {
-    conns:  aukio::Cell<puffin_conn<Tasks, Layers>>[>..]   = [],
-    accept: aukio::Cell<puffin_accept<Tasks, Layers>>[>..] = [],
-    me:     aukio::Cell<me>[>..]                           = [],
-    health: aukio::Cell<health>[>..]                       = [],
+    conns:  aukio::Cell<puffin::conn<Tasks, Layers>>[>..]   = [],
+    accept: aukio::Cell<puffin::accept<Tasks, Layers>>[>..] = [],
+    me:     aukio::Cell<me>[>..]                            = [],
+    health: aukio::Cell<health>[>..]                        = [],
 }
 var tasks: Tasks = Tasks { .. };
 var layers = Layers { id: puffin::RequestId {}, auth: ApiKey {} };

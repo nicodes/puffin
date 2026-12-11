@@ -12,17 +12,17 @@ import src.server;
 // the request loop (head, routing, body, extraction, handler, response) and delegates every wait to the small
 // non-generic coroutines in coro.goose and every decision to the plain functions in serve_fns.goose, so its frame is the
 // same size for any number of handlers.
-coro fn puffin_conn<TT, LL>(tasks: TT&, layers: LL&, si: i64) yield aukio::Waits resume aukio::Event {
+coro fn puffin::conn<TT, LL>(tasks: TT&, layers: LL&, si: i64) yield aukio::Waits resume aukio::Event {
     let s .= puffin::detail_slots[si];
     loop {
-        let rc = puffin_read_head(si);
+        let rc = puffin::detail_read_head(si);
         if rc != HEAD_OK {
             if rc == HEAD_SLOW {
                 puffin::detail_text_response(layers, si, 408, "", true);
-                puffin_send(si);
+                puffin::detail_send(si);
             } else if rc == HEAD_BAD {
                 puffin::detail_text_response(layers, si, s.status, "", true);
-                puffin_send(si);
+                puffin::detail_send(si);
             }
             break;
         }
@@ -39,15 +39,15 @@ coro fn puffin_conn<TT, LL>(tasks: TT&, layers: LL&, si: i64) yield aukio::Waits
                     go_on = false;
                 }
                 if go_on && s.req.expect_continue {
-                    let ok = puffin_send_continue(si);
+                    let ok = puffin::detail_send_continue(si);
                     if !ok { break; }
                 }
                 if go_on {
-                    let b = puffin_read_body(si);
+                    let b = puffin::detail_read_body(si);
                     if b == BODY_CLOSED { break; }
                     if b == BODY_SLOW {
                         puffin::detail_text_response(layers, si, 408, "", true);
-                        puffin_send(si);
+                        puffin::detail_send(si);
                         break;
                     }
                     if b == BODY_BAD {
@@ -65,7 +65,7 @@ coro fn puffin_conn<TT, LL>(tasks: TT&, layers: LL&, si: i64) yield aukio::Waits
             if step == puffin::STEP_BODY {
                 // Most handlers finish in their first resume. Yield once, behind the handler in the run queue, and look: a
                 // finished handler needs no join and no timeout timer.
-                let y = aukio_yield_now();
+                let y = aukio::yield_now();
                 if y == aukio::Err.Ok && aukio::token_done(s.h_token) {
                     puffin::detail_finish_step(tasks, layers, si);
                 } else if y != aukio::Err.Ok {
@@ -73,7 +73,7 @@ coro fn puffin_conn<TT, LL>(tasks: TT&, layers: LL&, si: i64) yield aukio::Waits
                     puffin::detail_text_response(layers, si, 500, "the handler was stopped", true);
                 } else {
                     let ms = puffin::detail_request_timeout(si);
-                    let t = aukio_timeout(ms, aukio_join_token { s.h_token });
+                    let t = aukio::timeout(ms, aukio::join_token { s.h_token });
                     if !t.finished {
                         puffin::detail_timeout_step(tasks, layers, si);
                     } else if result(t.child) != aukio::Err.Ok {
@@ -86,13 +86,13 @@ coro fn puffin_conn<TT, LL>(tasks: TT&, layers: LL&, si: i64) yield aukio::Waits
                 }
             }
         }
-        let sent = puffin_send(si);
+        let sent = puffin::detail_send(si);
         if !sent { break; }
         let close = s.close;
         let unread = s.unread_body;
         puffin::detail_request_done(si);
         if close {
-            if unread { puffin_linger(si); }
+            if unread { puffin::detail_linger(si); }
             break;
         }
     }
@@ -100,19 +100,19 @@ coro fn puffin_conn<TT, LL>(tasks: TT&, layers: LL&, si: i64) yield aukio::Waits
     puffin::detail_slot_release(si);
 }
 
-// The accept loop: takes connections while there is room, hands each to a `puffin_conn`, and, once `shutdown` stops it,
+// The accept loop: takes connections while there is room, hands each to a `puffin::conn`, and, once `shutdown` stops it,
 // waits for the open connections to drain (stopping what remains at the deadline).
-coro fn puffin_accept<TT, LL>(tasks: TT&, layers: LL&) yield aukio::Waits resume aukio::Event {
+coro fn puffin::accept<TT, LL>(tasks: TT&, layers: LL&) yield aukio::Waits resume aukio::Event {
     loop {
         if puffin::detail_draining { break; }
         if puffin::detail_open >= puffin::detail_cfg.max_conns {
-            let e = aukio_notified(puffin::detail_freed);
+            let e = aukio::notified(puffin::detail_freed);
             if e != aukio::Err.Ok { break; }
             continue;
         }
-        let a = aukio_accept(puffin::detail_listener);
+        let a = aukio::accept(puffin::detail_listener);
         if a.err == aukio::Err.Again { continue; }
-        if a.err == aukio::Err.TooManyFiles { aukio_sleep(50); continue; }
+        if a.err == aukio::Err.TooManyFiles { aukio::sleep(50); continue; }
         if a.err != aukio::Err.Ok { break; }
         puffin::detail_attach(tasks, layers, a.stream);
     }
@@ -127,6 +127,6 @@ coro fn puffin_accept<TT, LL>(tasks: TT&, layers: LL&) yield aukio::Waits resume
             puffin::detail_force_close(tasks, layers);
             break;
         }
-        aukio_sleep(10);
+        aukio::sleep(10);
     }
 }

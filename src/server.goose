@@ -28,7 +28,7 @@ fn detail_attach<TT, LL>(tasks: TT&, layers: LL&, stream: aukio::TcpStream) {
     var st = stream;
     aukio::set_nodelay(st, true);
     let si = detail_slot_take(st);
-    let h = aukio::spawn(tasks, puffin_conn<TT, LL> { tasks, layers, si });
+    let h = aukio::spawn(tasks, puffin::conn<TT, LL> { tasks, layers, si });
     let s .= detail_slots[si];
     s.c_index = h.index;
     s.c_generation = h.generation;
@@ -57,7 +57,7 @@ fn serve<TT, LL>(tasks: TT&, layers: LL&, routes: const Route[:], cfg: Config) -
     if l.err != aukio::Err.Ok { return l.err; }
     detail_listener = l.listener;
     detail_has_listener = true;
-    let h = aukio::spawn(tasks, puffin_accept<TT, LL> { tasks, layers });
+    let h = aukio::spawn(tasks, puffin::accept<TT, LL> { tasks, layers });
     detail_acc_index = h.index;
     detail_acc_generation = h.generation;
     detail_acc_live = true;
@@ -79,13 +79,13 @@ fn shutdown<TT, LL>(tasks: TT&, layers: LL&, drain_ms: i64) {
     detail_draining = true;
     detail_drain_deadline = aukio::now() + drain_ms * 1000000;
     if detail_acc_live {
-        aukio::cancel(tasks, aukio::Handle<puffin_accept<TT, LL>> { detail_acc_index, detail_acc_generation }, 0);
+        aukio::cancel(tasks, aukio::Handle<puffin::accept<TT, LL>> { detail_acc_index, detail_acc_generation }, 0);
     }
     var si = 0;
     while si < detail_slots.len {
         let s .= detail_slots[si];
         if s.used && s.has_task && s.idle {
-            aukio::cancel(tasks, aukio::Handle<puffin_conn<TT, LL>> { s.c_index, s.c_generation }, 0);
+            aukio::cancel(tasks, aukio::Handle<puffin::conn<TT, LL>> { s.c_index, s.c_generation }, 0);
         }
         si += 1;
     }
@@ -99,7 +99,7 @@ fn detail_force_close<TT, LL>(tasks: TT&, layers: LL&) {
         if s.used {
             if s.has_handler { detail_stop_route(tasks, si, detail_cfg.grace_ms); }
             if s.has_task {
-                aukio::kill(tasks, aukio::Handle<puffin_conn<TT, LL>> { s.c_index, s.c_generation });
+                aukio::kill(tasks, aukio::Handle<puffin::conn<TT, LL>> { s.c_index, s.c_generation });
                 s.has_task = false;
             }
             detail_slot_release(si);

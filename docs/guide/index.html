@@ -94,11 +94,11 @@
   <h2 id="basics">Getting started</h2>
   <h3 id="handlers">Handlers and the task table</h3>
   <p>A handler is a coroutine named in your task table. It takes one parameter called <code>input</code>, and Puffin builds that value from the request before the handler starts: every field of the <code>input</code> struct is an extractor. The return type is the response. A handler yields <code>aukio::Waits</code> and resumes with <code>aukio::Event</code> like any Aukio task, so it can wait on timers, channels and sockets with ordinary calls.</p>
-  <p>The task table is a <code>root struct</code> with one array of <code>aukio::Cell</code> per coroutine. Besides your handlers it holds <code>puffin_conn&lt;Tasks, Layers&gt;</code>, one per open connection, and <code>puffin_accept&lt;Tasks, Layers&gt;</code>, the accept loop. <code>Layers</code> is a struct of your layers, or <code>puffin::NoLayers</code>. The routes find a handler by its field name, so a coroutine whose parameter is not named <code>input</code> (a background task, say) is not routable.</p>
+  <p>The task table is a <code>root struct</code> with one array of <code>aukio::Cell</code> per coroutine. Besides your handlers it holds <code>puffin::conn&lt;Tasks, Layers&gt;</code>, one per open connection, and <code>puffin::accept&lt;Tasks, Layers&gt;</code>, the accept loop. (Before v0.4.0 they were <code>puffin_conn</code> and <code>puffin_accept</code>; the old names are gone, because a task table names a frame type and no wrapper can stand in for it.) <code>Layers</code> is a struct of your layers, or <code>puffin::NoLayers</code>. The routes find a handler by its field name, so a coroutine whose parameter is not named <code>input</code> (a background task, say) is not routable.</p>
   <h3 id="serve">Serving</h3>
   <p><code>puffin::serve(tasks, layers, routes[..], puffin::Config { port: 8080 })</code> checks the routes, listens and starts the accept loop; it returns <code>aukio::Err.Ok</code> or the error of the listen (<code>aukio::Err.AddrInUse</code>, for example). Run the tasks with <code>aukio::run(tasks)</code>. <code>puffin::setup</code> does everything except listening, for tests that attach their own streams. <code>puffin::local_addr()</code> tells you the port after listening on port 0.</p>
   <p><code>puffin::Config</code> holds every limit and timeout and every field has a safe default. They are explained below, under <a href="#limits">limits</a> and <a href="#timeouts">timeouts</a>.</p>
-  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>hello-main.goose</strong><button type="button" class="copy" data-copy aria-label="Copy hello-main.goose" hidden></button></div><pre tabindex="0"><code>import aukio from &quot;github.com/nicodes/aukio@v0.4.1&quot;;
+  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>hello-main.goose</strong><button type="button" class="copy" data-copy aria-label="Copy hello-main.goose" hidden></button></div><pre tabindex="0"><code>import aukio from &quot;github.com/nicodes/aukio@v0.5.0&quot;;
 import puffin from &quot;../..&quot;;
 import platform.aukio;
 import os;
@@ -181,12 +181,12 @@ coro fn remove(input: OneIn) -&gt; puffin::Status yield aukio::Waits resume auki
 }
 
 root struct Tasks {
-    conns:  aukio::Cell&lt;puffin_conn&lt;Tasks, Layers&gt;&gt;[&gt;..]   = [],
-    accept: aukio::Cell&lt;puffin_accept&lt;Tasks, Layers&gt;&gt;[&gt;..] = [],
-    create: aukio::Cell&lt;create&gt;[&gt;..]                       = [],
-    get:    aukio::Cell&lt;get&gt;[&gt;..]                          = [],
-    list:   aukio::Cell&lt;list&gt;[&gt;..]                         = [],
-    remove: aukio::Cell&lt;remove&gt;[&gt;..]                       = [],
+    conns:  aukio::Cell&lt;puffin::conn&lt;Tasks, Layers&gt;&gt;[&gt;..]   = [],
+    accept: aukio::Cell&lt;puffin::accept&lt;Tasks, Layers&gt;&gt;[&gt;..] = [],
+    create: aukio::Cell&lt;create&gt;[&gt;..]                        = [],
+    get:    aukio::Cell&lt;get&gt;[&gt;..]                           = [],
+    list:   aukio::Cell&lt;list&gt;[&gt;..]                          = [],
+    remove: aukio::Cell&lt;remove&gt;[&gt;..]                        = [],
 }
 struct Layers { id: puffin::RequestId, log: puffin::AccessLog }
 var tasks: Tasks = Tasks { .. };
@@ -261,10 +261,10 @@ coro fn health(input: puffin::None) -&gt; puffin::Text yield aukio::Waits resume
 
 struct Layers { id: puffin::RequestId, auth: ApiKey }
 root struct Tasks {
-    conns:  aukio::Cell&lt;puffin_conn&lt;Tasks, Layers&gt;&gt;[&gt;..]   = [],
-    accept: aukio::Cell&lt;puffin_accept&lt;Tasks, Layers&gt;&gt;[&gt;..] = [],
-    me:     aukio::Cell&lt;me&gt;[&gt;..]                           = [],
-    health: aukio::Cell&lt;health&gt;[&gt;..]                       = [],
+    conns:  aukio::Cell&lt;puffin::conn&lt;Tasks, Layers&gt;&gt;[&gt;..]   = [],
+    accept: aukio::Cell&lt;puffin::accept&lt;Tasks, Layers&gt;&gt;[&gt;..] = [],
+    me:     aukio::Cell&lt;me&gt;[&gt;..]                            = [],
+    health: aukio::Cell&lt;health&gt;[&gt;..]                        = [],
 }
 var tasks: Tasks = Tasks { .. };
 var layers = Layers { id: puffin::RequestId {}, auth: ApiKey {} };</code></pre></div>
@@ -275,7 +275,7 @@ var layers = Layers { id: puffin::RequestId {}, auth: ApiKey {} };</code></pre><
   <p>Every wait in a connection has a deadline, all in milliseconds in <code>puffin::Config</code>: <code>header_timeout_ms</code> (the whole head, counted from its first byte, so a slow loris is cut off), <code>idle_timeout_ms</code> (a keep-alive connection waiting for its next request), <code>body_timeout_ms</code>, <code>request_timeout_ms</code> (the handler), and <code>write_timeout_ms</code> (one response). A request that is too slow in its head or body gets <code>408</code> and the connection closes.</p>
   <p>The handler deadline is per route: <code>puffin::with_timeout(puffin::get("/slow", "slow"), 100)</code>. When it passes, the client gets <code>503</code> at once, and the handler is cancelled: its current Aukio wait returns <code>aukio::Err.Cancelled</code>, it has <code>grace_ms</code> (100 by default) to release what it holds and return, and then it is stopped. A handler that finishes during the grace is not an answer, because the client already has its <code>503</code>.</p>
   <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>timeouts-tasks.goose</strong><button type="button" class="copy" data-copy aria-label="Copy timeouts-tasks.goose" hidden></button></div><pre tabindex="0"><code>// Timeouts. Every request has a deadline (`request_timeout_ms`, 30 s by default), and a route can set its own with
-// `puffin::with_timeout`. When it passes, the client gets 503 at once and the handler is cancelled: its `aukio_sleep` returns
+// `puffin::with_timeout`. When it passes, the client gets 503 at once and the handler is cancelled: its `aukio::sleep` returns
 // `Err.Cancelled`, it may clean up for `grace_ms`, and then it is stopped. Slow clients are bounded too: the whole head
 // must arrive within `header_timeout_ms`, the body within `body_timeout_ms`, and an idle keep-alive connection closes
 // after `idle_timeout_ms`.
@@ -285,7 +285,7 @@ struct Wait { ms: i64 = 100 }
 struct WaitIn { query: puffin::Query&lt;Wait&gt; }
 
 coro fn wait(input: WaitIn) -&gt; puffin::Text yield aukio::Waits resume aukio::Event {
-    let e = aukio_sleep(input.query.value.ms);
+    let e = aukio::sleep(input.query.value.ms);
     if e == aukio::Err.Cancelled {
         // cancelled by the deadline: release what the handler holds, quickly
         cleanups += 1;
@@ -298,10 +298,10 @@ coro fn count(input: puffin::None) -&gt; puffin::Text yield aukio::Waits resume 
 }
 
 root struct Tasks {
-    conns:  aukio::Cell&lt;puffin_conn&lt;Tasks, puffin::NoLayers&gt;&gt;[&gt;..]   = [],
-    accept: aukio::Cell&lt;puffin_accept&lt;Tasks, puffin::NoLayers&gt;&gt;[&gt;..] = [],
-    wait:   aukio::Cell&lt;wait&gt;[&gt;..]                                   = [],
-    count:  aukio::Cell&lt;count&gt;[&gt;..]                                  = [],
+    conns:  aukio::Cell&lt;puffin::conn&lt;Tasks, puffin::NoLayers&gt;&gt;[&gt;..]   = [],
+    accept: aukio::Cell&lt;puffin::accept&lt;Tasks, puffin::NoLayers&gt;&gt;[&gt;..] = [],
+    wait:   aukio::Cell&lt;wait&gt;[&gt;..]                                    = [],
+    count:  aukio::Cell&lt;count&gt;[&gt;..]                                   = [],
 }
 var tasks: Tasks = Tasks { .. };
 var layers = puffin::NoLayers {};</code></pre></div>
@@ -313,21 +313,21 @@ var layers = puffin::NoLayers {};</code></pre></div>
 var layers = puffin::NoLayers {};
 
 coro fn slow(input: puffin::None) -&gt; puffin::Text yield aukio::Waits resume aukio::Event {
-    let e = aukio_sleep(3000);
+    let e = aukio::sleep(3000);
     return puffin::text(&quot;finished&quot;);
 }
 
 coro fn stopper(drain_ms: i64) yield aukio::Waits resume aukio::Event {
-    let s = aukio_select2(aukio_signal { 2 }, aukio_signal { 15 });
+    let s = aukio::select2(aukio::signal { 2 }, aukio::signal { 15 });
     print(&quot;signal received, draining for &quot;, drain_ms, &quot; ms&quot;);
     puffin::shutdown(tasks, layers, drain_ms);
 }
 
 root struct Tasks {
-    conns:   aukio::Cell&lt;puffin_conn&lt;Tasks, puffin::NoLayers&gt;&gt;[&gt;..]   = [],
-    accept:  aukio::Cell&lt;puffin_accept&lt;Tasks, puffin::NoLayers&gt;&gt;[&gt;..] = [],
-    slow:    aukio::Cell&lt;slow&gt;[&gt;..]                                   = [],
-    stopper: aukio::Cell&lt;stopper&gt;[&gt;..]                                = [],
+    conns:   aukio::Cell&lt;puffin::conn&lt;Tasks, puffin::NoLayers&gt;&gt;[&gt;..]   = [],
+    accept:  aukio::Cell&lt;puffin::accept&lt;Tasks, puffin::NoLayers&gt;&gt;[&gt;..] = [],
+    slow:    aukio::Cell&lt;slow&gt;[&gt;..]                                    = [],
+    stopper: aukio::Cell&lt;stopper&gt;[&gt;..]                                 = [],
 }
 var tasks: Tasks = Tasks { .. };</code></pre></div>
   <h3 id="limits">Limits</h3>
@@ -339,7 +339,7 @@ var tasks: Tasks = Tasks { .. };</code></pre></div>
   <h2 id="testing">Testing</h2>
   <h3 id="sim">Whole connections on the simulation backend</h3>
   <p>Select Aukio's simulation backend with <code>aukio_testing::use_sim(seed)</code>, set the server up with <code>puffin::setup(tasks, routes[..], config)</code> (no socket), and drive connections with <code>puffin_testing</code>. <code>puffin_testing::request(tasks, layers, raw, out)</code> opens a connection, sends the raw request bytes, closes its writing half, runs the tasks and returns the parsed first response, leaving the raw bytes in <code>out</code>. For several steps, <code>connect</code>, <code>send</code>, <code>recv</code>, <code>advance</code> and <code>closed_by_server</code> give control of the conversation and of the virtual clock, and <code>puffin_testing::header</code> and <code>body</code> read a response.</p>
-  <p>The real parser, router, extractors, layers, handler tasks and timeouts run; only the sockets are simulated. Timeouts therefore happen at exact virtual times, and <code>aukio_testing::faults</code> makes reads and writes short, spurious or reset from a seed, so a failing test is a seed. The repository's own tests check, among others: a slow head cut off at exactly 10000 ms and a keep-alive connection at 60000 ms, a handler cancelled at its route deadline, a shutdown drain that finishes in-flight requests and one that cuts them off, the connection limit, and 20 requests answered correctly under short and spurious I/O for each of several seeds. To serve with the accept loop too, call <code>puffin::serve</code> with port 0 and connect from a task with <code>aukio_connect</code> to <code>puffin::local_addr()</code>.</p>
+  <p>The real parser, router, extractors, layers, handler tasks and timeouts run; only the sockets are simulated. Timeouts therefore happen at exact virtual times, and <code>aukio_testing::faults</code> makes reads and writes short, spurious or reset from a seed, so a failing test is a seed. The repository's own tests check, among others: a slow head cut off at exactly 10000 ms and a keep-alive connection at 60000 ms, a handler cancelled at its route deadline, a shutdown drain that finishes in-flight requests and one that cuts them off, the connection limit, and 20 requests answered correctly under short and spurious I/O for each of several seeds. To serve with the accept loop too, call <code>puffin::serve</code> with port 0 and connect from a task with <code>aukio::connect</code> to <code>puffin::local_addr()</code>.</p>
   <h3 id="hostile">Hostile input</h3>
   <p><code>mise run test:security</code> sends smuggling and desynchronisation attempts, protocol abuse (a TLS hello, HTTP/2 preface, NUL bytes) and 600 seeded mutations of valid requests. Every one must end in a well-formed response or a closed connection, and the server must hold no connection afterwards. <code>mise run test:integration</code> runs the leaderboard example on a real loopback port and drives it with a plain socket client.</p>
 </section>
@@ -372,7 +372,7 @@ struct BoardIn { path: puffin::Path&lt;BoardName&gt;, query: puffin::Query&lt;To
 coro fn submit(input: SubmitIn) -&gt; puffin::Either&lt;puffin::WithStatus&lt;puffin::Json&lt;Accepted&gt;&gt;, puffin::WithStatus&lt;puffin::Text&gt;&gt;
         yield aukio::Waits resume aukio::Event {
     let s = input.body.value;
-    let e = aukio_sleep(10);
+    let e = aukio::sleep(10);
     if e != aukio::Err.Ok { return puffin::second&lt;puffin::WithStatus&lt;puffin::Json&lt;Accepted&gt;&gt;, puffin::WithStatus&lt;puffin::Text&gt;&gt;(puffin::with_status(503, puffin::text(&quot;verification was cancelled\n&quot;))); }
     if s.score &lt; 0 || s.replay.len == 0 {
         return puffin::second&lt;puffin::WithStatus&lt;puffin::Json&lt;Accepted&gt;&gt;, puffin::WithStatus&lt;puffin::Text&gt;&gt;(puffin::with_status(422, puffin::text(&quot;the replay does not verify\n&quot;)));
@@ -410,7 +410,7 @@ coro fn readiness(input: puffin::None) -&gt; puffin::WithStatus&lt;puffin::Text&
 }
 
 coro fn stopper(drain_ms: i64) yield aukio::Waits resume aukio::Event {
-    let s = aukio_select2(aukio_signal { 2 }, aukio_signal { 15 });
+    let s = aukio::select2(aukio::signal { 2 }, aukio::signal { 15 });
     ready = false;
     puffin::shutdown(tasks, layers, drain_ms);
 }
@@ -419,16 +419,16 @@ struct Layers { id: puffin::RequestId, cors: puffin::Cors }
 var layers = Layers { id: puffin::RequestId {}, cors: puffin::Cors { origins: &quot;*&quot;, methods: &quot;GET, POST&quot;, headers: &quot;content-type&quot;, max_age: 600, credentials: false } };
 
 root struct Tasks {
-    conns:     aukio::Cell&lt;puffin_conn&lt;Tasks, Layers&gt;&gt;[&gt;..]   = [],
-    accept:    aukio::Cell&lt;puffin_accept&lt;Tasks, Layers&gt;&gt;[&gt;..] = [],
-    submit:    aukio::Cell&lt;submit&gt;[&gt;..]                       = [],
-    board:     aukio::Cell&lt;board&gt;[&gt;..]                        = [],
-    health:    aukio::Cell&lt;health&gt;[&gt;..]                       = [],
-    readiness: aukio::Cell&lt;readiness&gt;[&gt;..]                    = [],
-    stopper:   aukio::Cell&lt;stopper&gt;[&gt;..]                      = [],
+    conns:     aukio::Cell&lt;puffin::conn&lt;Tasks, Layers&gt;&gt;[&gt;..]   = [],
+    accept:    aukio::Cell&lt;puffin::accept&lt;Tasks, Layers&gt;&gt;[&gt;..] = [],
+    submit:    aukio::Cell&lt;submit&gt;[&gt;..]                        = [],
+    board:     aukio::Cell&lt;board&gt;[&gt;..]                         = [],
+    health:    aukio::Cell&lt;health&gt;[&gt;..]                        = [],
+    readiness: aukio::Cell&lt;readiness&gt;[&gt;..]                     = [],
+    stopper:   aukio::Cell&lt;stopper&gt;[&gt;..]                       = [],
 }
 var tasks: Tasks = Tasks { .. };</code></pre></div>
-  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>leaderboard-main.goose</strong><button type="button" class="copy" data-copy aria-label="Copy leaderboard-main.goose" hidden></button></div><pre tabindex="0"><code>import aukio from &quot;github.com/nicodes/aukio@v0.4.1&quot;;
+  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>leaderboard-main.goose</strong><button type="button" class="copy" data-copy aria-label="Copy leaderboard-main.goose" hidden></button></div><pre tabindex="0"><code>import aukio from &quot;github.com/nicodes/aukio@v0.5.0&quot;;
 import puffin from &quot;../..&quot;;
 import platform.aukio;
 import os;

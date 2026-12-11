@@ -1,5 +1,5 @@
 // The strict HTTP/1.1 head parser: what is accepted, and every kind of input that must be refused.
-import aukio from "github.com/nicodes/aukio@v0.4.1";
+import aukio from "github.com/nicodes/aukio@v0.5.0";
 import puffin from "../..";
 import platform.aukio;
 

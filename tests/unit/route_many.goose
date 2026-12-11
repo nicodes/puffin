@@ -1,6 +1,6 @@
 // A router with hundreds of sibling routes: every literal is found through the node's hash table, parameters and a
 // wildcard still resolve below it, and a miss is a miss.
-import aukio from "github.com/nicodes/aukio@v0.4.1";
+import aukio from "github.com/nicodes/aukio@v0.5.0";
 import puffin from "../..";
 import platform.aukio;
 
