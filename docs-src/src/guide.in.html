@@ -1,0 +1,108 @@
+{{style}}
+<section>
+  <h2 id="basics">Getting started</h2>
+  <h3 id="handlers">Handlers and the task table</h3>
+  <p>A handler is a coroutine named in your task table. It takes one parameter called <code>input</code>, and Puffin builds that value from the request before the handler starts: every field of the <code>input</code> struct is an extractor. The return type is the response. A handler yields <code>aukio::Waits</code> and resumes with <code>aukio::Event</code> like any Aukio task, so it can wait on timers, channels and sockets with ordinary calls.</p>
+  <p>The task table is a <code>root struct</code> with one array of <code>aukio::Cell</code> per coroutine. Besides your handlers it holds <code>puffin::conn&lt;Tasks, Layers&gt;</code>, one per open connection, and <code>puffin::accept&lt;Tasks, Layers&gt;</code>, the accept loop. (Before v0.4.0 they were <code>puffin_conn</code> and <code>puffin_accept</code>; the old names are gone, because a task table names a frame type and no wrapper can stand in for it.) <code>Layers</code> is a struct of your layers, or <code>puffin::NoLayers</code>. The routes find a handler by its field name, so a coroutine whose parameter is not named <code>input</code> (a background task, say) is not routable.</p>
+  <h3 id="serve">Serving</h3>
+  <p><code>puffin::serve(tasks, layers, routes[..], puffin::Config { port: 8080 })</code> checks the routes, listens and starts the accept loop; it returns <code>aukio::Err.Ok</code> or the error of the listen (<code>aukio::Err.AddrInUse</code>, for example). Run the tasks with <code>aukio::run(tasks)</code>. <code>puffin::setup</code> does everything except listening, for tests that attach their own streams. <code>puffin::local_addr()</code> tells you the port after listening on port 0.</p>
+  <p><code>puffin::Config</code> holds every limit and timeout and every field has a safe default. They are explained below, under <a href="#limits">limits</a> and <a href="#timeouts">timeouts</a>.</p>
+  {{file:hello-main.goose}}
+</section>
+<section>
+  <h2 id="requests">Routing and requests</h2>
+  <h3 id="routes">Routes</h3>
+  <p>A route is made with <code>puffin::get</code>, <code>post</code>, <code>put</code>, <code>patch</code> or <code>delete</code>, taking a pattern and the handler's field name. A pattern is a sequence of segments: a literal, <code>{name}</code> that matches one segment, or <code>{*rest}</code> that matches the rest of the path and must come last. A static segment beats a parameter, which beats a wildcard, whatever the order of the table. <code>HEAD</code> is answered from <code>GET</code> without the body. A path that exists under other methods gets <code>405</code> with an <code>Allow</code> header; one that matches nothing gets <code>404</code>, unless the table has a <code>puffin::fallback</code> handler. <code>puffin::nest(out, "/v1", sub[..])</code> prefixes a group of routes.</p>
+  <p>Percent-escapes in a parameter are decoded after routing. Dot segments are not resolved: <code>/a/../b</code> is a path of three segments.</p>
+  <p><code>puffin::check</code> runs inside <code>serve</code> and <code>setup</code>, and reports at startup: a handler field that does not exist (with a suggestion for a typo), a field whose parameter is not named <code>input</code>, a pattern parameter that the handler does not read, a <code>Path</code> field with no matching parameter, two routes that can never be told apart, a malformed pattern, and a handler with more than one body extractor.</p>
+  <h3 id="extractors">Extractors</h3>
+  <p>The fields of the <code>input</code> struct are filled from the request. A field of type <code>puffin::Path&lt;T&gt;</code> reads the pattern's parameters into the fields of <code>T</code> by name; <code>puffin::Query&lt;T&gt;</code> and <code>puffin::Form&lt;T&gt;</code> read the query string and a form body; <code>puffin::Headers&lt;T&gt;</code> reads headers, where a field <code>x_request_id</code> is the header <code>x-request-id</code>; <code>puffin::Bearer</code> reads <code>Authorization: Bearer ...</code>; <code>puffin::Body</code> gives the raw body, read with <code>puffin::bytes</code>; <code>puffin::Json&lt;T&gt;</code> decodes a JSON body into <code>T</code>; and <code>puffin::None</code> reads nothing.</p>
+  <p>Fields of <code>T</code> may be integers, floats, <code>bool</code>, enums (written as their variant names) and <code>u8[..N]</code> text. A field with a default is optional; a field without one is required. Unknown keys are ignored. A handler may have at most one body extractor (<code>Json</code>, <code>Body</code> or <code>Form</code>), and extractors that read the head run before the body is read, so a bad path never costs a body read.</p>
+  {{file:json_api-tasks.goose}}
+  <h3 id="rejections">Rejections</h3>
+  <p>When an extractor fails the handler does not start and Puffin answers with a plain-text body that says what was wrong:</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Status</th><th>When</th></tr></thead>
+    <tbody>
+      <tr><td><code>400</code></td><td>A path or query value that does not parse, a missing required query or header field, a malformed head or chunked body.</td></tr>
+      <tr><td><code>401</code></td><td><code>Bearer</code> with no <code>Authorization: Bearer</code> header.</td></tr>
+      <tr><td><code>404</code>, <code>405</code></td><td>No route, or a route for another method (with <code>Allow</code>).</td></tr>
+      <tr><td><code>408</code></td><td>The head or the body did not arrive in time.</td></tr>
+      <tr><td><code>413</code></td><td>A body over <code>body_capacity</code>; answered before an <code>Expect: 100-continue</code> body is invited.</td></tr>
+      <tr><td><code>414</code>, <code>431</code></td><td>A request target over <code>max_uri</code>; a head over <code>read_buffer</code> or with more than <code>max_headers</code> headers.</td></tr>
+      <tr><td><code>415</code></td><td><code>Json</code> without <code>Content-Type: application/json</code>.</td></tr>
+      <tr><td><code>422</code></td><td>A JSON body that is not valid JSON of the expected shape.</td></tr>
+      <tr><td><code>501</code>, <code>505</code></td><td>A transfer coding other than <code>chunked</code>; an HTTP version other than 1.0 and 1.1.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+<section>
+  <h2 id="responses">Responses and JSON</h2>
+  <h3 id="returning">Returning a response</h3>
+  <p>A handler returns <code>puffin::Text</code> (<code>puffin::text("ok")</code>, or <code>text_as</code> for another content type), <code>puffin::Json&lt;T&gt;</code>, <code>puffin::Status</code> (<code>puffin::status(204)</code>) or <code>puffin::Redirect</code>. Wrap any of them with <code>puffin::with_status(201, body)</code> or <code>puffin::with_header("etag", value, body)</code>. A handler that sometimes returns one thing and sometimes another returns <code>puffin::Either&lt;A, B&gt;</code>, made with <code>puffin::first</code> and <code>puffin::second</code>. The whole response (head and body) has to fit <code>Config.write_buffer</code>, 32 KiB by default; one that does not becomes a <code>500</code>. A handler cannot return a slice of its own <code>input</code> or locals, because Goose rejects a reference that outlives its owner: return a struct that owns its text, as <code>Json</code> does.</p>
+  <h3 id="json">JSON</h3>
+  <p><code>puffin::json_encode</code> and <code>puffin::json_decode</code> work on any struct with no per-type code: integers, floats, <code>bool</code>, nested structs, enums, <code>u8[..N]</code> text, and <code>i64[..4]</code>-style arrays. Decoding is strict: a number must be written as JSON writes it, a string must be valid UTF-8 and escapes are decoded, nesting is capped, and a field of the wrong type is an error. Strings that do not fit their <code>u8[..N]</code> are an error, not truncated.</p>
+  <p>Goose cannot yet write one overload for every limited-array size, so Puffin provides the text sizes 16, 32, 64, 128, 256, 512, 1024 and 4096 and leaves the rest to one-line overloads in your own code. A list of structs and an enum each need one pair of lines, as in <code>examples/json_api</code> (<code>Note[..50]</code>) and below (an enum <code>Sort</code>):</p>
+  <div class="listing"><div class="listing-bar"><strong><span class="file-icon" aria-hidden="true"></span>overloads.goose</strong><button type="button" class="copy" data-copy aria-label="Copy overloads" hidden></button></div><pre tabindex="0"><code>enum Sort { Asc, Desc }
+fn puffin_json_put(out: u8[>..]&amp;, v: Sort&amp;) { puffin_json_enum_put(out, v); }
+fn puffin_json_get(r: puffin::JsonReader&amp;, v: Sort&amp;) { puffin_json_enum_get(r, v); }
+fn puffin_scalar(dst: Sort&amp;, s: const u8[:]) -> bool { return puffin_scalar_enum(dst, s); }
+
+fn puffin_json_put(out: u8[>..]&amp;, v: Entry[..50]&amp;) { puffin_json_put_items(out, v[..]); }
+fn puffin_json_get(r: puffin::JsonReader&amp;, v: Entry[..50]&amp;) { puffin_json_get_limited(r, v, default&lt;Entry&gt;()); }</code></pre></div>
+  <p>The first three lines let <code>Sort</code> be a JSON field and a query or path value; the last two a list of up to 50 entries. These overload names are top-level, not in the <code>puffin</code> namespace, because Goose finds an overload by name across files only when it is top-level.</p>
+</section>
+<section>
+  <h2 id="layers">Layers</h2>
+  <h3 id="layer-model">How layers work</h3>
+  <p>A layer is a struct, and your <code>Layers</code> struct has one field per layer. For each layer type, two overloads say what it does: <code>puffin_before(l, req, writer) -&gt; puffin::Flow</code> runs before routing, top to bottom, and may answer the request itself by filling the writer and returning <code>puffin::Flow.Respond</code>; <code>puffin_after(l, req, writer)</code> runs bottom to top on every response, including errors a rejection or a hook produced, and may change the status, add headers or replace the body. A layer lives in a global, so a rate limiter or a counter is shared by every request as written.</p>
+  <p>Puffin has three: <code>puffin::RequestId</code> (uses a sensible <code>X-Request-Id</code> from the client or makes a random one, and echoes it), <code>puffin::AccessLog</code> (one line per response: method, path, status and microseconds) and <code>puffin::Cors</code> (allowed origins, methods, headers, max age and credentials; a preflight is answered <code>204</code> by the layer, and a request from another origin gets no CORS headers).</p>
+  <h3 id="custom-layer">Your own layer</h3>
+  <p>The auth example is a layer that checks an API key on every request but the health check, answers <code>401</code> itself and composes with the <code>Bearer</code> extractor:</p>
+  {{file:auth-tasks.goose}}
+</section>
+<section>
+  <h2 id="operating">Timeouts, shutdown and limits</h2>
+  <h3 id="timeouts">Timeouts</h3>
+  <p>Every wait in a connection has a deadline, all in milliseconds in <code>puffin::Config</code>: <code>header_timeout_ms</code> (the whole head, counted from its first byte, so a slow loris is cut off), <code>idle_timeout_ms</code> (a keep-alive connection waiting for its next request), <code>body_timeout_ms</code>, <code>request_timeout_ms</code> (the handler), and <code>write_timeout_ms</code> (one response). A request that is too slow in its head or body gets <code>408</code> and the connection closes.</p>
+  <p>The handler deadline is per route: <code>puffin::with_timeout(puffin::get("/slow", "slow"), 100)</code>. When it passes, the client gets <code>503</code> at once, and the handler is cancelled: its current Aukio wait returns <code>aukio::Err.Cancelled</code>, it has <code>grace_ms</code> (100 by default) to release what it holds and return, and then it is stopped. A handler that finishes during the grace is not an answer, because the client already has its <code>503</code>.</p>
+  {{file:timeouts-tasks.goose}}
+  <h3 id="shutdown">Graceful shutdown</h3>
+  <p><code>puffin::shutdown(tasks, layers, 10000)</code> stops accepting and closes idle connections; every request in flight finishes and its response carries <code>connection: close</code>; whatever is still open after 10000 ms is cut off, and its handler is cancelled. Call it from a task, after a signal for instance, and keep running the tasks until <code>aukio::run</code> returns. <code>puffin::drained()</code>, <code>puffin::open_connections()</code> and <code>puffin::requests_served()</code> read the state.</p>
+  {{file:shutdown-tasks.goose}}
+  <h3 id="limits">Limits</h3>
+  <p>Memory is pooled and bounded. <code>max_conns</code> caps open connections (the accept loop waits when the pool is full, and backs off when the operating system runs out of file descriptors), <code>read_buffer</code> is the per-connection buffer a request head must fit, <code>max_headers</code> and <code>max_uri</code> bound the head, <code>write_buffer</code> bounds a response, <code>body_capacity</code> and <code>max_bodies</code> bound the bodies held for handlers, and <code>max_age_ms</code> and <code>max_requests</code> retire long-lived connections with jitter so a fleet does not reconnect together. <code>close_after_response</code> turns keep-alive off.</p>
+  <h3 id="parser">What the parser refuses</h3>
+  <p>The parser is strict because lenient parsing is how request smuggling happens. It refuses, with <code>400</code> and a closed connection: a bare line feed or carriage return, whitespace before a header's colon, folded headers, control bytes and NUL, a missing <code>Host</code> on HTTP/1.1, two different <code>Content-Length</code> values or a list of them, a <code>Content-Length</code> that is not plain digits, <code>Content-Length</code> together with <code>Transfer-Encoding</code>, a repeated <code>Transfer-Encoding</code>, and chunk sizes that are signed, too long, overflow or lack their line ending. Identical repeated lengths are accepted. Absolute-form targets and <code>CONNECT</code> are refused, and non-ASCII bytes in a path must be percent-encoded. The error response to a request whose body was not read is followed by a short drain, so the unread body is not parsed as the next request.</p>
+</section>
+<section>
+  <h2 id="testing">Testing</h2>
+  <h3 id="sim">Whole connections on the simulation backend</h3>
+  <p>Select Aukio's simulation backend with <code>aukio_testing::use_sim(seed)</code>, set the server up with <code>puffin::setup(tasks, routes[..], config)</code> (no socket), and drive connections with <code>puffin_testing</code>. <code>puffin_testing::request(tasks, layers, raw, out)</code> opens a connection, sends the raw request bytes, closes its writing half, runs the tasks and returns the parsed first response, leaving the raw bytes in <code>out</code>. For several steps, <code>connect</code>, <code>send</code>, <code>recv</code>, <code>advance</code> and <code>closed_by_server</code> give control of the conversation and of the virtual clock, and <code>puffin_testing::header</code> and <code>body</code> read a response.</p>
+  <p>The real parser, router, extractors, layers, handler tasks and timeouts run; only the sockets are simulated. Timeouts therefore happen at exact virtual times, and <code>aukio_testing::faults</code> makes reads and writes short, spurious or reset from a seed, so a failing test is a seed. The repository's own tests check, among others: a slow head cut off at exactly 10000 ms and a keep-alive connection at 60000 ms, a handler cancelled at its route deadline, a shutdown drain that finishes in-flight requests and one that cuts them off, the connection limit, and 20 requests answered correctly under short and spurious I/O for each of several seeds. To serve with the accept loop too, call <code>puffin::serve</code> with port 0 and connect from a task with <code>aukio::connect</code> to <code>puffin::local_addr()</code>.</p>
+  <h3 id="hostile">Hostile input</h3>
+  <p><code>mise run test:security</code> sends smuggling and desynchronisation attempts, protocol abuse (a TLS hello, HTTP/2 preface, NUL bytes) and 600 seeded mutations of valid requests. Every one must end in a well-formed response or a closed connection, and the server must hold no connection afterwards. <code>mise run test:integration</code> runs the leaderboard example on a real loopback port and drives it with a plain socket client.</p>
+</section>
+<section>
+  <h2 id="example">Example: a leaderboard API</h2>
+  <h3 id="leaderboard">Submit a replay, read a board</h3>
+  <p>The shape of a typical game backend: a body that is verified before it counts (here a stand-in that takes a moment, under its own route timeout), a path and query on the read side, request ids and CORS as layers, <code>/healthz</code> and <code>/readyz</code> for a deployment, and a signal handler that drains on Ctrl-C or SIGTERM, with <code>/readyz</code> failing as soon as draining starts.</p>
+  {{file:leaderboard-tasks.goose}}
+  {{file:leaderboard-main.goose}}
+  <figure class="output"><figcaption class="command-bar"><span class="terminal-prompt" aria-hidden="true">$</span><code>curl -si -X POST localhost:8080/replays -H 'content-type: application/json' -d '{"player":"ada","score":120,"replay":"AAAA"}'</code><button type="button" class="copy" data-copy aria-label="Copy command" hidden></button></figcaption><pre>HTTP/1.1 201 Created
+content-type: application/json
+content-length: 22
+x-request-id: 2f564c3d95fc3198
+
+{"rank":1,"score":120}</pre></figure>
+  <figure class="output"><figcaption class="command-bar"><span class="terminal-prompt" aria-hidden="true">$</span><code>curl -s 'localhost:8080/boards/default?limit=5'</code><button type="button" class="copy" data-copy aria-label="Copy command" hidden></button></figcaption><pre>{"name":"default","entries":[{"player":"bo","score":150},{"player":"ada","score":120}]}</pre></figure>
+</section>
+<section>
+  <h2 id="deploying">Deploying</h2>
+  <h3 id="proxy">Behind a proxy</h3>
+  <p>Puffin speaks HTTP/1.1 only, with no TLS and no HTTP/2. Put it behind a reverse proxy or load balancer that terminates TLS, and set the proxy's upstream keep-alive below Puffin's <code>idle_timeout_ms</code> so the proxy never reuses a connection Puffin is closing. Puffin does not read <code>X-Forwarded-*</code> headers; read them in a layer if you need the client address.</p>
+  <h3 id="performance">Performance</h3>
+  <p>The measured comparison with axum, how it was taken and how to rerun it (<code>mise run bench</code>) are on the <a href="@ROOT@benchmarks/">Benchmarks</a> page. They are measurements, not guarantees: compare rows of one table only.</p>
+  <h3 id="examples-list">The examples</h3>
+  <p>Each example is two files in <code>examples/NAME/</code> and a download here: <a href="@ROOT@assets/hello-tasks.goose" download>hello</a>, <a href="@ROOT@assets/json_api-tasks.goose" download>json_api</a>, <a href="@ROOT@assets/auth-tasks.goose" download>auth</a>, <a href="@ROOT@assets/timeouts-tasks.goose" download>timeouts</a>, <a href="@ROOT@assets/shutdown-tasks.goose" download>shutdown</a> and <a href="@ROOT@assets/leaderboard-tasks.goose" download>leaderboard</a> (the task files; each has a matching <code>-main.goose</code>).</p>
+</section>

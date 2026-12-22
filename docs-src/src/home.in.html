@@ -1,0 +1,39 @@
+{{style}}
+<section class="hero wrap">
+  <div class="hero-copy">
+    <h1>HTTP servers for <em>Goose.</em></h1>
+    <p class="lede">Puffin is an HTTP/1.1 server framework on Aukio. A handler is a coroutine whose <code>input</code> struct says what it reads from the request, and whose return type is the response. Routing, JSON, timeouts and graceful shutdown are built in, and every test runs on a simulated network with a virtual clock.</p>
+    <div class="actions">
+      <a class="button primary" href="@ROOT@start/">Get started</a>
+      <a class="button secondary" href="@ROOT@guide/">Read the guides</a>
+    </div>
+  </div>
+  <div>
+    <figure class="output"><figcaption class="command-bar"><span class="terminal-prompt" aria-hidden="true">$</span><code>curl -si 'localhost:8080/?who=ada'</code><button type="button" class="copy" data-copy aria-label="Copy command" hidden></button></figcaption><pre>HTTP/1.1 200 OK
+content-type: application/json
+content-length: 25
+
+{"greeting":"hello, ada"}</pre></figure>
+  </div>
+</section>
+<div class="wrap home-body">
+  <section>
+    <h2 id="today">What it does today</h2>
+    <p>Puffin v0 serves HTTP/1.1 on Linux and macOS, over Aukio's TCP. It has no TLS and no HTTP/2: run it behind a proxy that terminates TLS. The API will change.</p>
+    <dl>
+      <dt>Routes</dt><dd>A route names a method, a pattern such as <code>/users/{id}</code> and the task-table field that handles it. A static segment beats a parameter, a parameter beats a wildcard, and a wrong method gets <code>405</code> with an <code>Allow</code> header. <code>puffin::check</code> reports every mistake in the table before the first connection.</dd>
+      <dt>Extractors</dt><dd><code>Path</code>, <code>Query</code>, <code>Form</code>, <code>Headers</code>, <code>Bearer</code>, <code>Body</code> and <code>Json</code> fill a handler's input from the request; a malformed request gets <code>400</code>, <code>415</code> or <code>422</code> before the handler runs.</dd>
+      <dt>Responses</dt><dd>Return text, JSON, a status, a redirect, or any of them with a status or header. JSON encodes and decodes any struct, enum or limited array with no per-type code.</dd>
+      <dt>A strict parser</dt><dd>Request smuggling is closed by construction: conflicting lengths, a length with chunked encoding, bare line feeds, folded headers and malformed chunks are all refused.</dd>
+      <dt>Keep-alive and pipelining</dt><dd>Connections are reused, pipelined requests are answered in order, and <code>Expect: 100-continue</code> works.</dd>
+      <dt>Timeouts</dt><dd>Per-request and per-route deadlines with a grace period for cleanup, plus header, body, idle and write timeouts that stop slow clients.</dd>
+      <dt>Graceful shutdown</dt><dd><code>puffin::shutdown</code> stops accepting, closes idle connections, lets requests in flight finish and cuts off the rest at a deadline.</dd>
+      <dt>Layers</dt><dd>Request ids, an access log and CORS are built in; your own layer is a struct with a <code>before</code> and an <code>after</code> hook.</dd>
+      <dt>Testing</dt><dd><code>puffin_testing</code> drives whole connections through the real server on the simulation backend: timeouts happen at exact virtual times, faults are seeded, and a failing test is a seed.</dd>
+    </dl>
+  </section>
+  <section>
+    <h2 id="pure-goose">Only Goose</h2>
+    <p>Puffin is written in Goose, with no C source. Operating-system calls go through Aukio, and the repository's checks fail if a C or C++ file appears.</p>
+  </section>
+</div>
