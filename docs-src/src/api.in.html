@@ -1,0 +1,8 @@
+{{style}}
+<section>
+  <h2 id="overview">Overview</h2>
+  <p>Every public declaration of the package, generated from the Goose source in the repository and checked on each build: a declaration without a description fails the build. Types and functions live in the <code>puffin</code> namespace, the test helpers in <code>puffin_testing</code>, because Goose has no nested namespaces, and the two task coroutines every application puts in its task table are <code>puffin::conn</code> and <code>puffin::accept</code>.</p>
+  <p>The overloads that implement extractors, responses, hooks and JSON for the built-in types are named <code>puffin_*</code> and are private. The ones you write for your own types follow the patterns in the <a href="@ROOT@guide/#json">guide</a>: <code>puffin_json_put</code>, <code>puffin_json_get</code>, <code>puffin_scalar</code>, <code>puffin_before</code>, <code>puffin_after</code>, <code>puffin_extract</code> and <code>puffin_respond</code>. Each source link opens the declaration on <code>main</code>.</p>
+  {{api-index}}
+</section>
+{{api}}

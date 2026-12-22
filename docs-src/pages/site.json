@@ -1,0 +1,43 @@
+{
+  "name": "Puffin",
+  "url": "https://nicodes.github.io/puffin/",
+  "repository": "https://github.com/nicodes/puffin",
+  "description": "An HTTP/1.1 server framework for Goose: typed routes and extractors, JSON, timeouts and graceful shutdown, tested on a simulated network.",
+  "pages": [
+    {
+      "slug": "start",
+      "label": "Quickstart"
+    },
+    {
+      "slug": "guide",
+      "label": "Guides",
+      "grouped": true
+    },
+    {
+      "slug": "api",
+      "label": "API"
+    },
+    {
+      "slug": "benchmarks",
+      "label": "Benchmarks"
+    },
+    {
+      "slug": "commands",
+      "label": "Commands"
+    }
+  ],
+  "assets": {
+    "hello-main.goose": "../downloads/hello-main.goose",
+    "hello-tasks.goose": "../downloads/hello-tasks.goose",
+    "json_api-main.goose": "../downloads/json_api-main.goose",
+    "json_api-tasks.goose": "../downloads/json_api-tasks.goose",
+    "auth-main.goose": "../downloads/auth-main.goose",
+    "auth-tasks.goose": "../downloads/auth-tasks.goose",
+    "timeouts-main.goose": "../downloads/timeouts-main.goose",
+    "timeouts-tasks.goose": "../downloads/timeouts-tasks.goose",
+    "shutdown-main.goose": "../downloads/shutdown-main.goose",
+    "shutdown-tasks.goose": "../downloads/shutdown-tasks.goose",
+    "leaderboard-main.goose": "../downloads/leaderboard-main.goose",
+    "leaderboard-tasks.goose": "../downloads/leaderboard-tasks.goose"
+  }
+}

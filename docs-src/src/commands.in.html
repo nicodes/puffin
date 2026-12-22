@@ -1,0 +1,51 @@
+{{style}}
+<section>
+  <h2 id="tasks">Mise tasks</h2>
+  <p>Run every command from a checkout, through Mise so that it uses the locked tools and the pinned Goose compiler.</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>mise run help</code></td><td>Lists the tasks. Works offline.</td></tr>
+      <tr><td><code>mise run setup</code></td><td>Installs the locked CMake, Ninja and Python, builds the pinned Goose compiler into <code>.artifacts/goose-build</code> and writes <code>platform/aukio.goose</code> for each example and test.</td></tr>
+      <tr><td><code>mise run build</code></td><td>Builds every example as a native executable in release and debug, then starts the hello server and asks it for <code>/healthz</code> over a real socket. Needs a C compiler.</td></tr>
+      <tr><td><code>mise run test</code></td><td>Runs the test groups below.</td></tr>
+      <tr><td><code>mise run test:lint</code></td><td>Goose formatting, a type check of every example and test program, the pure-Goose tree check, and the README's source digest.</td></tr>
+      <tr><td><code>mise run test:unit</code></td><td>The head parser against about forty good and hostile heads, the router and the JSON encoder and decoder, compared with recorded output.</td></tr>
+      <tr><td><code>mise run test:sim</code></td><td>Whole connections through the real server on the simulation backend: routing and extraction, bodies, keep-alive, pipelining, <code>Expect</code>, timeouts at exact virtual times, graceful shutdown, the connection limit and seeded faults, compared with recorded output.</td></tr>
+      <tr><td><code>mise run test:integration</code></td><td>Serves the leaderboard example on a real loopback port and drives it with a plain socket client: health, readiness, errors, a smuggling attempt, a replay and a board, and pipelined requests.</td></tr>
+      <tr><td><code>mise run test:security</code></td><td>Smuggling and desynchronisation attempts, protocol abuse and 600 seeded mutations of valid requests, with a leak check.</td></tr>
+      <tr><td><code>mise run bench</code></td><td>Runs everything in <code>benchmarks/</code>: the hello server and the HTTP workload suite (plaintext, JSON, routing among 64 and 500 routes, request bodies, large responses, header-heavy requests, pipelining, new connections and fixed-rate latency) against axum 0.8 on Tokio's current-thread runtime, with an independent load generator. Processes are pinned with <code>taskset</code> (<code>PUFFIN_BENCH_SERVER_CORE</code> and <code>PUFFIN_BENCH_LOAD_CORES</code>), runs are interleaved, and the raw runs and medians go to <code>benchmarks/results/&lt;date&gt;-v&lt;version&gt;.json</code>. <code>mise run bench -- http</code> runs one of <code>hello</code> and <code>http</code>. Never part of <code>mise run test</code>. Linux only; needs a C compiler and Cargo.</td></tr>
+    </tbody>
+  </table></div>
+  <p>The test programs compare their output with <code>tests/expected/*.out</code>. After an intended change, <code>PUFFIN_UPDATE=1 python tools/run_tests.py sim</code> rewrites the file from the current output; review the diff before committing it.</p>
+</section>
+<section>
+  <h2 id="running">Running the examples</h2>
+  <p>Each example takes an optional port. Run it with <code>goose run</code> through Mise:</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Command</th><th>What you get</th></tr></thead>
+    <tbody>
+      <tr><td><code>mise exec -- goose run examples/hello/main.goose -- 8080</code></td><td><code>GET /?who=ada</code> and <code>GET /healthz</code>.</td></tr>
+      <tr><td><code>mise exec -- goose run examples/json_api/main.goose -- 8080</code></td><td>Create, read, list and delete notes as JSON.</td></tr>
+      <tr><td><code>API_KEY=secret mise exec -- goose run examples/auth/main.goose -- 8080</code></td><td><code>GET /me</code> with <code>Authorization: Bearer secret</code>; <code>/healthz</code> is open.</td></tr>
+      <tr><td><code>mise exec -- goose run examples/timeouts/main.goose -- 8080</code></td><td><code>GET /wait?ms=5000</code> gets <code>503</code> after one second.</td></tr>
+      <tr><td><code>mise exec -- goose run examples/shutdown/main.goose -- 8080</code></td><td>Ctrl-C drains for ten seconds; a request in flight finishes.</td></tr>
+      <tr><td><code>mise exec -- goose run examples/leaderboard/main.goose -- 8080</code></td><td><code>POST /replays</code>, <code>GET /boards/{name}</code>, <code>/healthz</code>, <code>/readyz</code>; SIGINT and SIGTERM drain.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Add <code>--debug</code> to <code>goose run</code> for overflow and tag checks, or build a native executable with <code>goose build examples/hello/main.goose -o hello</code>.</p>
+</section>
+<section>
+  <h2 id="environment">Environment, files and ports</h2>
+  <p>Puffin reads no environment variables and no files; the application passes everything in <code>puffin::Config</code>. The examples read the port from their first argument and <code>examples/auth</code> reads <code>API_KEY</code>. The generated <code>platform/aukio.goose</code> files and <code>.artifacts/</code> are git-ignored.</p>
+</section>
+<section>
+  <h2 id="troubleshooting">Troubleshooting</h2>
+  <dl>
+    <dt id="missing-platform"><code>cannot find the module platform.aukio</code></dt><dd>Run <code>mise run setup</code>, which writes <code>platform/aukio.goose</code> next to each program. In your own program, generate it with Aukio's <code>tools/gen_platform.goose</code>.</dd>
+    <dt><code>listen failed: Err.AddrInUse</code></dt><dd>Another process owns the port. Pass another port as the first argument.</dd>
+    <dt><code>puffin: the routes have problems</code></dt><dd>The lines above it name each route and what is wrong: a handler field missing from the task table, a parameter the handler does not read, a duplicate route.</dd>
+    <dt><code>cannot clear ...: global tasks may hold a reference into it</code></dt><dd>Goose's rule for growable globals (draft section 5.1): do not <code>clear</code>, <code>resize</code> or <code>pop</code> a growable global array while a task frame might hold a slice of it. Use a local array, or only <code>push</code>.</dd>
+    <dt>A <code>500</code> with a handler that works in a test</dt><dd>The response did not fit <code>Config.write_buffer</code>. Raise it, or return less.</dd>
+  </dl>
+</section>
